@@ -392,6 +392,51 @@ export function SheetImportModal({
                   )}
               </div>
 
+              {((draft.weapons?.length ?? 0) > 0 || (draft.inventory?.length ?? 0) > 0) && (
+                <div
+                  className="grid gap-2 rounded-lg border p-2.5 text-xs sm:grid-cols-2"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-input)",
+                  }}
+                >
+                  {(draft.weapons?.length ?? 0) > 0 && (
+                    <div>
+                      <div
+                        className="font-gothic mb-1 text-[10px] uppercase"
+                        style={{ color: "var(--accent)" }}
+                      >
+                        Armas detectadas
+                      </div>
+                      <ul className="space-y-0.5" style={{ color: "var(--text-secondary)" }}>
+                        {draft.weapons?.map((w, i) => (
+                          <li key={`${w.name}-${i}`}>
+                            • <strong>{w.name}</strong> ({w.damage})
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {(draft.inventory?.length ?? 0) > 0 && (
+                    <div>
+                      <div
+                        className="font-gothic mb-1 text-[10px] uppercase"
+                        style={{ color: "var(--accent)" }}
+                      >
+                        Inventário detectado
+                      </div>
+                      <ul className="space-y-0.5" style={{ color: "var(--text-secondary)" }}>
+                        {draft.inventory?.map((item, i) => (
+                          <li key={`${item.name}-${i}`}>
+                            • <strong>{item.name}</strong> ({item.slots} sl)
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {draft.rawPreview && (
                 <details className="text-xs">
                   <summary

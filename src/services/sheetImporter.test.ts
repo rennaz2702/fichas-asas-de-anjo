@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSheetFromImportDraft,
+  extractDraftFromText,
   type ImportedCharacterDraft,
   matchCatalogIdsFromDraft,
 } from "./sheetImporter";
@@ -97,5 +98,43 @@ describe("Sheet Importer (3-page mapping & types)", () => {
     expect(sheet.bio.past).toBe("Estudiosa de Evermere");
     expect(sheet.bio.quirk).toBe("Anotar tudo");
     expect(sheet.bio.notes).toContain("Jogador: Renato");
+  });
+
+  it("extracts weapons and inventory from single-space PDF/DOCX text ignoring Limite header", () => {
+    const sample = `
+Nome Personagem: Kaelen   Nível: 4
+Força 3  Destreza 4  Magia 2
+Arcanismo: 1d6 + 2
+Tabela de Armas
+Nomes Testes Danos Multiplicador Crítico
+Espada Longa Violência 2d6 corte 2x
+Tabela de Inventário   Limite: 4 / 10
+Nomes Itens Descrição dos Itens Slots
+Limite: 4 / 10
+Mochila de Couro 2
+Poção de Cura | Recupera HP | 1
+`;
+    const draft = extractDraftFromText(sample);
+    expect(draft.attributes.FOR).toBe(3);
+    expect(draft.attributes.DES).toBe(4);
+    expect(draft.skills?.arcanismo).toBe(2);
+    expect(draft.weapons).toHaveLength(1);
+    expect(draft.weapons?.[0]).toEqual({
+      name: "Espada Longa",
+      attackTest: "Violência",
+      damage: "2d6 corte",
+      crit: "2x",
+    });
+    expect(draft.inventory).toHaveLength(2);
+    expect(draft.inventory?.[0]).toEqual({
+      name: "Mochila de Couro",
+      description: "",
+      slots: 2,
+    });
+    expect(draft.inventory?.[1]).toEqual({
+      name: "Poção de Cura",
+      description: "Recupera HP",
+      slots: 1,
+    });
   });
 });

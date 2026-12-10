@@ -383,10 +383,13 @@ fn extract_skills(text: &str) -> HashMap<String, i32> {
     let norm_text = strip_accents_lower(text);
 
     for (label, id) in SKILL_MAP {
-        let pat = format!(r"(?m)\b{}\b\s*[:\-]?\s*(?:\d+d\d+)?\s*\+?\s*(\d{{1,2}})\b", regex::escape(label));
-        if let Some(val) = capture_i32(&norm_text, &pat) {
+        let esc = regex::escape(label);
+        let pat_plus = format!(r"(?m)\b{esc}\b\s*[:\-]?\s*(?:\d+d\d+)?\s*\+\s*(\d{{1,2}})\b");
+        let pat_plain = format!(r"(?m)\b{esc}\b\s*[:\-]?\s*(\d{{1,2}})(?:\s|$)");
+        let val = capture_i32(&norm_text, &pat_plus).or_else(|| capture_i32(&norm_text, &pat_plain));
+        if let Some(val) = val {
             if val > 0 {
-                skills.insert((*id).to_string(), val.clamp(0, 20));
+                skills.entry((*id).to_string()).or_insert(val.clamp(0, 20));
             }
         }
     }
@@ -457,6 +460,57 @@ fn split_table_columns(line: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+fn parse_single_space_weapon(line: &str) -> Option<ImportedWeapon> {
+    let re = Regex::new(
+        r"(?i)^(.+?)\s+(Viol[eê]ncia|Mira|Arcanismo|Feiti[cç]o|Acrobacia|Ladinagem)?\s*(\d+d\d+(?:\s*[+-]\s*\d+)?(?:\s+[a-zçãõéê]+)?)\s+(\d+x|\d+/\d+x)?\s*$"
+    ).ok()?;
+    let caps = re.captures(line)?;
+    let name = clean_value(caps.get(1)?.as_str())?;
+    let attack_test = caps
+        .get(2)
+        .and_then(|m| clean_value(m.as_str()))
+        .unwrap_or_else(|| "Violência".to_string());
+    let damage = caps
+        .get(3)
+        .and_then(|m| clean_value(m.as_str()))
+        .unwrap_or_else(|| "1d6".to_string());
+    let crit = caps
+        .get(4)
+        .and_then(|m| clean_value(m.as_str()))
+        .unwrap_or_else(|| "2x".to_string());
+    Some(ImportedWeapon {
+        name,
+        attack_test,
+        damage,
+        crit,
+    })
+}
+
+fn parse_single_space_inventory(line: &str) -> ImportedItem {
+    if let Ok(re) = Regex::new(r"^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(?:slots?)?\s*$") {
+        if let Some(caps) = re.captures(line) {
+            if let (Some(left), Some(slots_m)) = (caps.get(1), caps.get(2)) {
+                let slots = slots_m
+                    .as_str()
+                    .replace(',', ".")
+                    .parse::<f64>()
+                    .unwrap_or(1.0);
+                let name = clean_value(left.as_str()).unwrap_or_else(|| line.to_string());
+                return ImportedItem {
+                    name,
+                    description: String::new(),
+                    slots,
+                };
+            }
+        }
+    }
+    ImportedItem {
+        name: line.to_string(),
+        description: String::new(),
+        slots: 1.0,
+    }
+}
+
 fn extract_tables(text: &str) -> (Vec<ImportedWeapon>, Vec<ImportedAbility>, Vec<ImportedItem>) {
     enum Section {
         None,
@@ -493,7 +547,13 @@ fn extract_tables(text: &str) -> (Vec<ImportedWeapon>, Vec<ImportedAbility>, Vec
             section = Section::None;
             continue;
         }
-        if low.starts_with("nomes") {
+        if low.starts_with("nomes")
+            || low.starts_with("limite:")
+            || low == "limite"
+            || low == "1"
+            || low == "2"
+            || low == "3"
+        {
             continue;
         }
 
@@ -507,12 +567,25 @@ fn extract_tables(text: &str) -> (Vec<ImportedWeapon>, Vec<ImportedAbility>, Vec
 
         match section {
             Section::Weapons => {
-                weapons.push(ImportedWeapon {
-                    name: first_clean,
-                    attack_test: cols.get(1).cloned().unwrap_or_else(|| "Violência".to_string()),
-                    damage: cols.get(2).cloned().unwrap_or_else(|| "1d6".to_string()),
-                    crit: cols.get(3).cloned().unwrap_or_else(|| "2x".to_string()),
-                });
+                if cols.len() == 1 {
+                    if let Some(w) = parse_single_space_weapon(&first_clean) {
+                        weapons.push(w);
+                    } else {
+                        weapons.push(ImportedWeapon {
+                            name: first_clean,
+                            attack_test: "Violência".to_string(),
+                            damage: "1d6".to_string(),
+                            crit: "2x".to_string(),
+                        });
+                    }
+                } else {
+                    weapons.push(ImportedWeapon {
+                        name: first_clean,
+                        attack_test: cols.get(1).cloned().unwrap_or_else(|| "Violência".to_string()),
+                        damage: cols.get(2).cloned().unwrap_or_else(|| "1d6".to_string()),
+                        crit: cols.get(3).cloned().unwrap_or_else(|| "2x".to_string()),
+                    });
+                }
             }
             Section::Abilities => {
                 abilities.push(ImportedAbility {
@@ -522,15 +595,25 @@ fn extract_tables(text: &str) -> (Vec<ImportedWeapon>, Vec<ImportedAbility>, Vec
                 });
             }
             Section::Inventory => {
-                let slots = cols
-                    .get(2)
-                    .and_then(|s| s.replace(',', ".").parse::<f64>().ok())
-                    .unwrap_or(1.0);
-                inventory.push(ImportedItem {
-                    name: first_clean,
-                    description: cols.get(1).cloned().unwrap_or_default(),
-                    slots,
-                });
+                if cols.len() == 1 {
+                    inventory.push(parse_single_space_inventory(&first_clean));
+                } else {
+                    let slots_idx = if cols.len() >= 3 { 2 } else { 1 };
+                    let parsed_slots = cols
+                        .get(slots_idx)
+                        .and_then(|s| s.replace(',', ".").parse::<f64>().ok());
+                    let slots = parsed_slots.unwrap_or(1.0);
+                    let description = if cols.len() >= 3 || parsed_slots.is_none() {
+                        cols.get(1).cloned().unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    inventory.push(ImportedItem {
+                        name: first_clean,
+                        description,
+                        slots,
+                    });
+                }
             }
             Section::None => {}
         }
@@ -724,6 +807,31 @@ Objetivo atual: Decifrar os selos de Evermere
         assert_eq!(draft.inventory.len(), 1);
         assert_eq!(draft.adventurer_rank.as_deref(), Some("Grau B"));
         assert_eq!(draft.goal.as_deref(), Some("Decifrar os selos de Evermere"));
+    }
+
+    #[test]
+    fn extracts_single_space_weapons_and_inventory_ignoring_limits() {
+        let sample = "\
+Tabela de Armas
+Nomes Testes Danos Multiplicador Crítico
+Espada Longa Violência 2d6 corte 2x
+Tabela de Inventário Limite: 4 / 10
+Nomes Itens Descrição dos Itens Slots
+Limite: 4 / 10
+Mochila de Couro 2
+Poção de Cura | Recupera HP | 1
+";
+        let draft = extract_character_from_text(sample, HashMap::new());
+        assert_eq!(draft.weapons.len(), 1);
+        assert_eq!(draft.weapons[0].name, "Espada Longa");
+        assert_eq!(draft.weapons[0].attack_test, "Violência");
+        assert_eq!(draft.weapons[0].damage, "2d6 corte");
+        assert_eq!(draft.weapons[0].crit, "2x");
+        assert_eq!(draft.inventory.len(), 2);
+        assert_eq!(draft.inventory[0].name, "Mochila de Couro");
+        assert_eq!(draft.inventory[0].slots, 2.0);
+        assert_eq!(draft.inventory[1].name, "Poção de Cura");
+        assert_eq!(draft.inventory[1].slots, 1.0);
     }
 
     #[test]
