@@ -50,26 +50,38 @@ test.describe("Fichas Asas de Anjo E2E", () => {
 
     await expect(page.getByRole("heading", { name: "Kaelen E2E" })).toBeVisible();
 
-    // 3. Modo Editar
+    // 3. Modo Editar e Sub-abas da Ficha
     await page.getByRole("button", { name: "Editar" }).click();
     await expect(page.getByText(/Modo de Edição Ativo/i)).toBeVisible();
     await page.getByRole("button", { name: /Concluir Edição/i }).click();
+    await page.getByRole("button", { name: /Combate/i }).click();
+    await expect(page.getByText(/Armas/i).first()).toBeVisible();
+    await page.getByRole("button", { name: /Inventário/i }).click();
+    await expect(page.getByText(/Moedas/i).first()).toBeVisible();
 
-    // 4. Mestre da Sessão
+    // 4. Mestre da Sessão + Código ANJO-
     await page.getByRole("button", { name: /Mestre da Sessão/i }).click();
     await page.getByRole("button", { name: /^Nova$/i }).click();
     await page.getByPlaceholder(/Nome da campanha/i).fill("Mesa E2E Hereforge");
     await page.getByRole("button", { name: /Criar Sessão/i }).click();
     await expect(page.getByRole("heading", { name: "Mesa E2E Hereforge" })).toBeVisible();
+    await expect(page.getByText(/Código: ANJO-/i)).toBeVisible();
 
-    // 5. Mapa Vetorial de Evermere
+    // 5. Mapa Vetorial de Evermere + Busca + Zoom
     await page.getByRole("button", { name: /Mapa de Evermere/i }).click();
     await expect(page.getByRole("heading", { name: /Mapa de Evermere/i })).toBeVisible();
-    await page.getByRole("button", { name: /Hereforge \(Terranovus\)/i }).click();
+    await page.getByPlaceholder(/Buscar cidade ou província/i).fill("Hereforge");
+    await page.getByTitle("Aumentar zoom").click();
+    await page
+      .getByRole("button", { name: /Hereforge \(Terranovus\)/i })
+      .first()
+      .click();
     await expect(page.getByText(/Códice de Evermere/i)).toBeVisible();
 
-    // 6. Alternar para Pergaminho Desgastado
+    // 6. Alternar entre Pergaminho Envelhecido e Dark Fantasy
     await page.getByRole("button", { name: /Pergaminho/i }).click();
     await expect(page.getByRole("button", { name: /Dark Fantasy/i })).toBeVisible();
+    await page.getByRole("button", { name: /Dark Fantasy/i }).click();
+    await expect(page.getByRole("button", { name: /Pergaminho/i })).toBeVisible();
   });
 });
