@@ -448,6 +448,17 @@ revoke all on function public.join_session_by_code(text, uuid) from public;
 grant execute on function public.join_session_by_code(text, uuid) to authenticated;
 
 -- ============================================================================
+-- PERMISSÕES DE TABELA (necessárias junto ao RLS em projetos Supabase novos)
+-- ============================================================================
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table
+  public.profiles,
+  public.characters,
+  public.sessions,
+  public.session_invites
+to authenticated;
+
+-- ============================================================================
 -- REALTIME (Sincronização ao vivo)
 -- ============================================================================
 alter publication supabase_realtime add table public.characters;
