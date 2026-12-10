@@ -286,22 +286,52 @@ create policy "sessions_gm_all"
   using (auth.uid() = gm_id)
   with check (auth.uid() = gm_id);
 
+-- Funções auxiliares SECURITY DEFINER para evitar recursão infinita de RLS
+-- entre public.sessions e public.session_invites
+create or replace function public.is_session_gm(p_session_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.sessions s
+    where s.id = p_session_id
+      and s.gm_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_session_invitee(p_session_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.session_invites si
+    join public.profiles p on p.id = auth.uid()
+    where si.session_id = p_session_id
+      and (
+        si.invitee_id = auth.uid()
+        or (si.invitee_id is null and si.invitee_nickname_lower = p.nickname_lower)
+      )
+  );
+$$;
+
+revoke all on function public.is_session_gm(uuid) from public;
+grant execute on function public.is_session_gm(uuid) to authenticated;
+revoke all on function public.is_session_invitee(uuid) from public;
+grant execute on function public.is_session_invitee(uuid) to authenticated;
+
 drop policy if exists "sessions_invitee_select" on public.sessions;
 create policy "sessions_invitee_select"
   on public.sessions for select
   to authenticated
-  using (
-    exists (
-      select 1
-      from public.session_invites si
-      join public.profiles p on p.id = auth.uid()
-      where si.session_id = sessions.id
-        and (
-          si.invitee_id = auth.uid()
-          or (si.invitee_id is null and si.invitee_nickname_lower = p.nickname_lower)
-        )
-    )
-  );
+  using (public.is_session_invitee(sessions.id));
 
 -- SESSION INVITES: Mestre apenas cria (pending, sem character_id), lê e exclui;
 -- jogador convidado apenas lê e responde (UPDATE validado por trigger)
@@ -323,10 +353,7 @@ create policy "invites_gm_insert"
     and status = 'pending'
     and character_id is null
     and character_name is null
-    and exists (
-      select 1 from public.sessions s
-      where s.id = session_id and s.gm_id = auth.uid()
-    )
+    and public.is_session_gm(session_id)
   );
 
 create policy "invites_gm_delete"
