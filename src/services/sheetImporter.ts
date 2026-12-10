@@ -73,7 +73,7 @@ function isTauriRuntime(): boolean {
 
 /**
  * Parses a .pdf or .docx character sheet using the native Rust core (`asas-core`)
- * when running in Tauri (.exe / .apk), or an in-browser binary text/DOCX extractor on the Web.
+ * when running in Tauri (.exe / .apk), or an in-browser FlateDecode/DOCX extractor on the Web.
  */
 export async function parseCharacterFile(file: File): Promise<ImportedCharacterDraft> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -92,7 +92,7 @@ export async function parseCharacterFile(file: File): Promise<ImportedCharacterD
     return extractDraftFromText(text);
   }
   if (lower.endsWith(".pdf")) {
-    const text = extractPdfTextHeuristicInBrowser(bytes);
+    const text = await extractPdfTextInBrowser(bytes);
     if (!text.trim()) {
       throw new Error(
         "Não foi possível extrair texto deste PDF no navegador. Use o aplicativo instalado ou envie em .docx.",
@@ -104,59 +104,244 @@ export async function parseCharacterFile(file: File): Promise<ImportedCharacterD
   throw new Error("Formato não suportado. Envie um arquivo .pdf ou .docx.");
 }
 
+async function decompressBytes(
+  payload: Uint8Array,
+  format: "deflate" | "deflate-raw",
+): Promise<Uint8Array | null> {
+  if (typeof DecompressionStream === "undefined") return null;
+  try {
+    const ds = new DecompressionStream(format);
+    const writer = ds.writable.getWriter();
+    const writePromise = writer.write(new Uint8Array(payload)).then(() => writer.close());
+    const [buf] = await Promise.all([new Response(ds.readable).arrayBuffer(), writePromise]);
+    return new Uint8Array(buf);
+  } catch {
+    return null;
+  }
+}
+
+function findDocxEntryInCentralDirectory(
+  bytes: Uint8Array,
+  view: DataView,
+  decoder: TextDecoder,
+): { method: number; compSize: number; localHeaderOffset: number } | null {
+  const minOffset = Math.max(0, bytes.length - 65557);
+  let eocdOffset = -1;
+  for (let i = bytes.length - 22; i >= minOffset; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return null;
+
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  let pos = cdOffset;
+
+  for (let idx = 0; idx < totalEntries && pos + 46 <= bytes.length; idx++) {
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localHeaderOffset = view.getUint32(pos + 42, true);
+    const entryName = decoder.decode(bytes.slice(pos + 46, pos + 46 + nameLen));
+
+    if (entryName === "word/document.xml") {
+      return { method, compSize, localHeaderOffset };
+    }
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  return null;
+}
+
 async function extractDocxTextInBrowser(bytes: Uint8Array): Promise<string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const decoder = new TextDecoder("utf-8");
-  let offset = 0;
 
-  while (offset + 30 < bytes.length) {
-    const sig = view.getUint32(offset, true);
-    if (sig !== 0x04034b50) break;
+  let targetPayload: Uint8Array | null = null;
+  let targetMethod = 0;
 
-    const method = view.getUint16(offset + 8, true);
-    const compSize = view.getUint32(offset + 18, true);
-    const nameLen = view.getUint16(offset + 26, true);
-    const extraLen = view.getUint16(offset + 28, true);
-
-    const nameBytes = bytes.slice(offset + 30, offset + 30 + nameLen);
-    const entryName = decoder.decode(nameBytes);
-    const dataStart = offset + 30 + nameLen + extraLen;
-    const payload = bytes.slice(dataStart, dataStart + compSize);
-
-    if (entryName === "word/document.xml") {
-      let xmlText = "";
-      if (method === 0) {
-        xmlText = decoder.decode(payload);
-      } else if (method === 8 && typeof DecompressionStream !== "undefined") {
-        const ds = new DecompressionStream("deflate-raw");
-        const writer = ds.writable.getWriter();
-        void writer.write(payload);
-        void writer.close();
-        const buf = await new Response(ds.readable).arrayBuffer();
-        xmlText = decoder.decode(buf);
-      }
-      return xmlText
-        .replace(/<\/w:tc>/g, " | ")
-        .replace(/<\/w:tr>/g, "\n")
-        .replace(/<\/w:p>/g, "\n")
-        .replace(/<[^>]+>/g, "")
-        .replace(/[ \t]+\n/g, "\n")
-        .replace(/[ \t]{2,}/g, " ")
-        .trim();
+  const cdEntry = findDocxEntryInCentralDirectory(bytes, view, decoder);
+  if (cdEntry && cdEntry.localHeaderOffset + 30 <= bytes.length) {
+    const lh = cdEntry.localHeaderOffset;
+    if (view.getUint32(lh, true) === 0x04034b50) {
+      const nameLen = view.getUint16(lh + 26, true);
+      const extraLen = view.getUint16(lh + 28, true);
+      const dataStart = lh + 30 + nameLen + extraLen;
+      targetPayload = bytes.slice(dataStart, dataStart + cdEntry.compSize);
+      targetMethod = cdEntry.method;
     }
-
-    offset = dataStart + compSize;
   }
-  throw new Error("Arquivo DOCX inválido ou corrompido.");
+
+  if (!targetPayload) {
+    let offset = 0;
+    while (offset + 30 < bytes.length) {
+      if (view.getUint32(offset, true) !== 0x04034b50) break;
+      const method = view.getUint16(offset + 8, true);
+      const compSize = view.getUint32(offset + 18, true);
+      const nameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+      const entryName = decoder.decode(bytes.slice(offset + 30, offset + 30 + nameLen));
+      const dataStart = offset + 30 + nameLen + extraLen;
+      if (entryName === "word/document.xml" && compSize > 0) {
+        targetPayload = bytes.slice(dataStart, dataStart + compSize);
+        targetMethod = method;
+        break;
+      }
+      if (compSize === 0) break;
+      offset = dataStart + compSize;
+    }
+  }
+
+  if (!targetPayload) {
+    throw new Error("Arquivo DOCX inválido ou sem word/document.xml.");
+  }
+
+  let xmlText = "";
+  if (targetMethod === 0) {
+    xmlText = decoder.decode(targetPayload);
+  } else if (targetMethod === 8) {
+    const out = await decompressBytes(targetPayload, "deflate-raw");
+    if (!out) {
+      throw new Error("Navegador sem suporte para descompressão DOCX.");
+    }
+    xmlText = decoder.decode(out);
+  } else {
+    throw new Error("Método de compressão DOCX não suportado.");
+  }
+
+  return xmlText
+    .replace(/<\/w:tc>/g, " | ")
+    .replace(/<\/w:tr>/g, "\n")
+    .replace(/<\/w:p>/g, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }
 
-function extractPdfTextHeuristicInBrowser(bytes: Uint8Array): string {
-  const latin = new TextDecoder("latin1").decode(bytes);
+function decodePdfLiteralString(raw: string): string {
+  return raw
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "")
+    .replace(/\\t/g, " ")
+    .replace(/\\\(/g, "(")
+    .replace(/\\\)/g, ")")
+    .replace(/\\\\/g, "\\")
+    .replace(/[^\x20-\x7E\u00C0-\u00FF]/g, " ");
+}
+
+function parsePdfContentStreamText(streamText: string): string {
+  const lines: string[] = [];
+  let currentLine = "";
+
+  const pushLine = () => {
+    const clean = currentLine.replace(/[ \t]{2,}/g, " ").trim();
+    if (clean) lines.push(clean);
+    currentLine = "";
+  };
+
+  // Scan BT ... ET text operators (Td, TD, Tm, T*, Tj, TJ)
+  const tokenRe =
+    /(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(?:Td|TD)\b|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm\b|\bT\*|\((?:\\.|[^()\\])*\)\s*Tj|\[(?:[^[\]]|\((?:\\.|[^()\\])*\))*\]\s*TJ/g;
+
+  let m: RegExpExecArray | null = tokenRe.exec(streamText);
+  while (m !== null) {
+    const tok = m[0];
+    if (tok.endsWith("Td") || tok.endsWith("TD")) {
+      const dx = Number.parseFloat(m[1] ?? "0");
+      const dy = Number.parseFloat(m[2] ?? "0");
+      if (Math.abs(dy) > 2) {
+        pushLine();
+      } else if (dx > 25 && currentLine.trim()) {
+        currentLine += "  ";
+      }
+    } else if (tok.endsWith("Tm")) {
+      pushLine();
+    } else if (tok === "T*") {
+      pushLine();
+    } else if (tok.endsWith("Tj")) {
+      const inner = tok.slice(1, tok.lastIndexOf(")"));
+      currentLine += decodePdfLiteralString(inner);
+    } else if (tok.endsWith("TJ")) {
+      const innerRe = /\((?:\\.|[^()\\])*\)/g;
+      let im: RegExpExecArray | null = innerRe.exec(tok);
+      while (im !== null) {
+        currentLine += decodePdfLiteralString(im[0].slice(1, -1));
+        im = innerRe.exec(tok);
+      }
+    }
+    m = tokenRe.exec(streamText);
+  }
+  pushLine();
+  return lines.join("\n");
+}
+
+function findByteSequence(haystack: Uint8Array, needle: Uint8Array, start = 0): number {
+  outer: for (let i = start; i <= haystack.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+async function extractPdfTextInBrowser(bytes: Uint8Array): Promise<string> {
+  const enc = new TextEncoder();
+  const streamTok = enc.encode("stream");
+  const endStreamTok = enc.encode("endstream");
+  const latinDecoder = new TextDecoder("latin1");
+
+  const extractedSections: string[] = [];
+  let pos = 0;
+
+  while (pos < bytes.length) {
+    const sIdx = findByteSequence(bytes, streamTok, pos);
+    if (sIdx < 0) break;
+
+    let dataStart = sIdx + streamTok.length;
+    if (bytes[dataStart] === 0x0d && bytes[dataStart + 1] === 0x0a) dataStart += 2;
+    else if (bytes[dataStart] === 0x0a || bytes[dataStart] === 0x0d) dataStart += 1;
+
+    const eIdx = findByteSequence(bytes, endStreamTok, dataStart);
+    if (eIdx < 0) break;
+
+    let dataEnd = eIdx;
+    while (dataEnd > dataStart && (bytes[dataEnd - 1] === 0x0a || bytes[dataEnd - 1] === 0x0d)) {
+      dataEnd--;
+    }
+
+    const rawSlice = bytes.slice(dataStart, dataEnd);
+    let streamBytes: Uint8Array | null = null;
+    if (rawSlice.length >= 2 && rawSlice[0] === 0x78) {
+      streamBytes =
+        (await decompressBytes(rawSlice, "deflate")) ??
+        (await decompressBytes(rawSlice.slice(2), "deflate-raw"));
+    }
+    const decodedText = latinDecoder.decode(streamBytes ?? rawSlice);
+    if (decodedText.includes("BT") && (decodedText.includes("Tj") || decodedText.includes("TJ"))) {
+      const parsed = parsePdfContentStreamText(decodedText);
+      if (parsed) extractedSections.push(parsed);
+    }
+
+    pos = eIdx + endStreamTok.length;
+  }
+
+  if (extractedSections.length > 0) {
+    return extractedSections.join("\n");
+  }
+
+  // Fallback for uncompressed literal strings
+  const latin = latinDecoder.decode(bytes);
   const chunks: string[] = [];
   const parensRegex = /\(([^()\\]{2,120})\)/g;
   let m: RegExpExecArray | null = parensRegex.exec(latin);
   while (m !== null) {
-    const cleaned = m[1].replace(/[^\x20-\x7E\u00C0-\u00FF]/g, " ").trim();
+    const cleaned = decodePdfLiteralString(m[1]).trim();
     if (cleaned.length >= 2) chunks.push(cleaned);
     m = parensRegex.exec(latin);
   }
@@ -239,6 +424,36 @@ function extractPositionalAttributes(text: string): Record<AttributeKey, number>
   return found ? attrs : null;
 }
 
+function parseSingleSpaceWeapon(line: string): ImportedWeaponDraft | null {
+  const m =
+    /^(.+?)\s+(Viol[eê]ncia|Mira|Arcanismo|Feiti[cç]o|Acrobacia|Ladinagem)?\s*(\d+d\d+(?:\s*[+-]\s*\d+)?(?:\s+[a-zçãõéê]+)?)\s+(\d+x|\d+\/\d+x)?\s*$/i.exec(
+      line,
+    );
+  if (!m) return null;
+  const name = cleanVal(m[1]);
+  if (!name) return null;
+  return {
+    name,
+    attackTest: cleanVal(m[2]) ?? "Violência",
+    damage: cleanVal(m[3]) ?? "1d6",
+    crit: cleanVal(m[4]) ?? "2x",
+  };
+}
+
+function parseSingleSpaceInventory(line: string): ImportedItemDraft {
+  const m = /^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(?:slots?)?\s*$/i.exec(line);
+  if (m) {
+    const slots = Number.parseFloat(m[2].replace(",", "."));
+    const name = cleanVal(m[1]) ?? line;
+    return {
+      name,
+      description: "",
+      slots: Number.isFinite(slots) ? slots : 1,
+    };
+  }
+  return { name: line, description: "", slots: 1 };
+}
+
 function extractTablesFromText(text: string): {
   weapons: ImportedWeaponDraft[];
   spells: ImportedSpellDraft[];
@@ -294,7 +509,18 @@ function extractTablesFromText(text: string): {
       continue;
     }
 
-    if (section === "none" || low.startsWith("nomes")) continue;
+    if (
+      section === "none" ||
+      low.startsWith("nomes") ||
+      low.startsWith("limite:") ||
+      low === "limite" ||
+      low === "1" ||
+      low === "2" ||
+      low === "3"
+    ) {
+      continue;
+    }
+
     const cols = line.includes("|")
       ? line
           .split("|")
@@ -308,12 +534,23 @@ function extractTablesFromText(text: string): {
     if (!first) continue;
 
     if (section === "weapons") {
-      weapons.push({
-        name: first,
-        attackTest: cols[1] || "Violência",
-        damage: cols[2] || "1d6",
-        crit: cols[3] || "2x",
-      });
+      if (cols.length === 1) {
+        weapons.push(
+          parseSingleSpaceWeapon(first) ?? {
+            name: first,
+            attackTest: "Violência",
+            damage: "1d6",
+            crit: "2x",
+          },
+        );
+      } else {
+        weapons.push({
+          name: first,
+          attackTest: cols[1] || "Violência",
+          damage: cols[2] || "1d6",
+          crit: cols[3] || "2x",
+        });
+      }
     } else if (section === "abilities") {
       abilities.push({
         name: first,
@@ -321,19 +558,27 @@ function extractTablesFromText(text: string): {
         costMn: cols[2] || "",
       });
     } else if (section === "inventory") {
-      const parsedSlots = cols[2] ? Number.parseFloat(cols[2].replace(",", ".")) : 1;
-      inventory.push({
-        name: first,
-        description: cols[1] || "",
-        slots: Number.isFinite(parsedSlots) ? parsedSlots : 1,
-      });
+      if (cols.length === 1) {
+        inventory.push(parseSingleSpaceInventory(first));
+      } else {
+        const slotsIdx = cols.length >= 3 ? 2 : 1;
+        const parsedSlots = cols[slotsIdx]
+          ? Number.parseFloat(cols[slotsIdx].replace(",", "."))
+          : Number.NaN;
+        const hasValidSlots = Number.isFinite(parsedSlots);
+        inventory.push({
+          name: first,
+          description: cols.length >= 3 || !hasValidSlots ? cols[1] || "" : "",
+          slots: hasValidSlots ? parsedSlots : 1,
+        });
+      }
     }
   }
 
   return { weapons, spells, abilities, inventory };
 }
 
-function extractDraftFromText(text: string): ImportedCharacterDraft {
+export function extractDraftFromText(text: string): ImportedCharacterDraft {
   const stopHeader =
     "Nome Jogador|Ra[cç]a|Idade|Altura|Matriz|Classe|Subclasse|Deslocamento|Ranque de Prote[cç][aã]o|Elemento|N[ií]vel";
   const capInline = (labelRe: string) => {
@@ -353,12 +598,15 @@ function extractDraftFromText(text: string): ImportedCharacterDraft {
   const mnMatch = /\b(?:MN|Mana)\b\s*[:-]?\s*(\d{1,4})\s*\/\s*(\d{1,4})/i.exec(text);
 
   let attributes: Record<AttributeKey, number> = {
-    FOR: Math.max(0, Math.min(16, capInt(/\b(?:FOR|For[cç]a)\b\s*[:-]\s*(\d{1,2})/i) ?? 0)),
-    DES: Math.max(0, Math.min(16, capInt(/\b(?:DES|Destreza)\b\s*[:-]\s*(\d{1,2})/i) ?? 0)),
-    MAG: Math.max(0, Math.min(16, capInt(/\b(?:MAG|Magia)\b\s*[:-]\s*(\d{1,2})/i) ?? 0)),
-    VIT: Math.max(0, Math.min(16, capInt(/\b(?:VIT|Vitalidade)\b\s*[:-]\s*(\d{1,2})/i) ?? 0)),
-    INT: Math.max(0, Math.min(16, capInt(/\b(?:INT|Intelig[eê]ncia)\b\s*[:-]\s*(\d{1,2})/i) ?? 0)),
-    CAR: Math.max(0, Math.min(16, capInt(/\b(?:CAR|Carisma)\b\s*[:-]\s*(\d{1,2})/i) ?? 0)),
+    FOR: Math.max(0, Math.min(16, capInt(/\b(?:FOR|For[cç]a)\b\s*[:-]?\s*(\d{1,2})\b/i) ?? 0)),
+    DES: Math.max(0, Math.min(16, capInt(/\b(?:DES|Destreza)\b\s*[:-]?\s*(\d{1,2})\b/i) ?? 0)),
+    MAG: Math.max(0, Math.min(16, capInt(/\b(?:MAG|Magia)\b\s*[:-]?\s*(\d{1,2})\b/i) ?? 0)),
+    VIT: Math.max(0, Math.min(16, capInt(/\b(?:VIT|Vitalidade)\b\s*[:-]?\s*(\d{1,2})\b/i) ?? 0)),
+    INT: Math.max(
+      0,
+      Math.min(16, capInt(/\b(?:INT|Intelig[eê]ncia)\b\s*[:-]?\s*(\d{1,2})\b/i) ?? 0),
+    ),
+    CAR: Math.max(0, Math.min(16, capInt(/\b(?:CAR|Carisma)\b\s*[:-]?\s*(\d{1,2})\b/i) ?? 0)),
   };
   if (Object.values(attributes).every((v) => v === 0)) {
     const pos = extractPositionalAttributes(text);
@@ -369,12 +617,14 @@ function extractDraftFromText(text: string): ImportedCharacterDraft {
   const skills: Partial<Record<SkillId, number>> = {};
   for (const [label, id] of SKILL_LABEL_MAP) {
     const esc = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const m = new RegExp(
-      `\\b${esc}\\b\\s*[:-]?\\s*(?:\\d+d\\d+)?\\s*\\+?\\s*(\\d{1,2})\\b`,
+    const mPlus = new RegExp(
+      `\\b${esc}\\b\\s*[:-]?\\s*(?:\\d+d\\d+)?\\s*\\+\\s*(\\d{1,2})\\b`,
       "i",
     ).exec(normText);
-    if (m) {
-      const val = Number.parseInt(m[1], 10);
+    const mPlain = new RegExp(`\\b${esc}\\b\\s*[:-]?\\s*(\\d{1,2})(?:\\s|$)`, "i").exec(normText);
+    const matched = mPlus?.[1] ?? mPlain?.[1];
+    if (matched) {
+      const val = Number.parseInt(matched, 10);
       if (val > 0 && !skills[id]) skills[id] = Math.min(20, val);
     }
   }
