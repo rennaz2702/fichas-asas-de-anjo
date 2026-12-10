@@ -25,8 +25,14 @@ export function EvermereMapTab() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const [isPinching, setIsPinching] = useState(false);
   const [showProvinces, setShowProvinces] = useState(true);
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0, moved: false });
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const rafHoverRef = useRef<number | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const mapLayerRef = useRef<HTMLDivElement | null>(null);
 
@@ -70,15 +76,21 @@ export function EvermereMapTab() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = e.deltaY < 0 ? 0.25 : -0.25;
-      setZoom((prev) => {
-        const next = Math.max(1, Math.min(4.0, Math.round((prev + delta) * 100) / 100));
-        setPan((p) => clampPan(p.x, p.y, next));
-        return next;
-      });
+      const next = Math.max(1, Math.min(4.0, Math.round((zoomRef.current + delta) * 100) / 100));
+      setZoom(next);
+      setPan((p) => clampPan(p.x, p.y, next));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [clampPan]);
+
+  useEffect(() => {
+    return () => {
+      if (rafHoverRef.current !== null) {
+        window.cancelAnimationFrame(rafHoverRef.current);
+      }
+    };
+  }, []);
 
   const handleResetView = () => {
     setZoom(1);
@@ -86,15 +98,26 @@ export function EvermereMapTab() {
   };
 
   const handleZoomButton = (delta: number) => {
-    setZoom((prev) => {
-      const next = Math.max(1, Math.min(4.0, Math.round((prev + delta) * 100) / 100));
-      setPan((p) => clampPan(p.x, p.y, next));
-      return next;
-    });
+    const next = Math.max(1, Math.min(4.0, Math.round((zoomRef.current + delta) * 100) / 100));
+    setZoom(next);
+    setPan((p) => clampPan(p.x, p.y, next));
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2) {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartRef.current = { dist: Math.max(1, dist), zoom: zoomRef.current };
+      dragStartRef.current.moved = true;
+      setIsPinching(true);
+      setDragging(false);
+      return;
+    }
+
     setDragging(true);
     dragStartRef.current = {
       x: e.clientX,
@@ -106,43 +129,86 @@ export function EvermereMapTab() {
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const scaleFactor = dist / pinchStartRef.current.dist;
+      const nextZoom = Math.max(
+        1,
+        Math.min(4.0, Math.round(pinchStartRef.current.zoom * scaleFactor * 100) / 100),
+      );
+      setZoom(nextZoom);
+      setPan((p) => clampPan(p.x, p.y, nextZoom));
+      return;
+    }
+
     if (dragging) {
       const dx = e.clientX - dragStartRef.current.x;
       const dy = e.clientY - dragStartRef.current.y;
       if (Math.hypot(dx, dy) > DRAG_CLICK_THRESHOLD_PX) {
         dragStartRef.current.moved = true;
+        if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }
       }
       setPan(clampPan(dragStartRef.current.panX + dx, dragStartRef.current.panY + dy, zoom));
       return;
     }
 
-    if (!mapLayerRef.current) return;
-    const rect = mapLayerRef.current.getBoundingClientRect();
-    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (rafHoverRef.current !== null) return;
+    rafHoverRef.current = window.requestAnimationFrame(() => {
+      rafHoverRef.current = null;
+      if (!mapLayerRef.current) return;
+      const rect = mapLayerRef.current.getBoundingClientRect();
+      const xPct = ((clientX - rect.left) / rect.width) * 100;
+      const yPct = ((clientY - rect.top) / rect.height) * 100;
 
-    if (xPct < 0 || xPct > 100 || yPct < 0 || yPct > 100) {
-      setHoveredCity(null);
-      return;
-    }
-
-    const effectiveRadius = BASE_PROXIMITY_RADIUS_PERCENT / Math.sqrt(zoom);
-    let nearest: EvermereCity | null = null;
-    let bestDist = Infinity;
-
-    for (const city of visibleCities) {
-      const dx = city.x - xPct;
-      const dy = (city.y - yPct) * 0.62;
-      const dist = Math.hypot(dx, dy);
-      if (dist < effectiveRadius && dist < bestDist) {
-        bestDist = dist;
-        nearest = city;
+      if (xPct < 0 || xPct > 100 || yPct < 0 || yPct > 100) {
+        setHoveredCity(null);
+        return;
       }
-    }
-    setHoveredCity(nearest);
+
+      const effectiveRadius = BASE_PROXIMITY_RADIUS_PERCENT / Math.sqrt(zoom);
+      let nearest: EvermereCity | null = null;
+      let bestDist = Infinity;
+
+      for (const city of visibleCities) {
+        const dx = city.x - xPct;
+        const dy = (city.y - yPct) * 0.62;
+        const dist = Math.hypot(dx, dy);
+        if (dist < effectiveRadius && dist < bestDist) {
+          bestDist = dist;
+          nearest = city;
+        }
+      }
+      setHoveredCity(nearest);
+    });
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+      setIsPinching(false);
+    }
+    if (pointersRef.current.size === 1) {
+      const [remaining] = Array.from(pointersRef.current.values());
+      dragStartRef.current = {
+        x: remaining.x,
+        y: remaining.y,
+        panX: pan.x,
+        panY: pan.y,
+        moved: false,
+      };
+      setDragging(true);
+      return;
+    }
     setDragging(false);
   };
 
@@ -163,12 +229,11 @@ export function EvermereMapTab() {
             className="font-gothic text-[11px] uppercase tracking-widest"
             style={{ color: "var(--accent)" }}
           >
-            Mapa Vetorial SVG • Províncias & Capítulo 2 (v.1.4)
+            Mapa Vetorial • Províncias de Evermere
           </p>
-          <h1 className="font-display text-xl font-bold">Mapa-Múndi Vetorial de Evermere</h1>
+          <h1 className="font-display text-xl font-bold">Mapa de Evermere</h1>
           <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Vetorizado com ImageMagick + Rust vtracer (zoom nítido até 4x). Passe sobre uma
-            província ou aproxime de qualquer cidade.
+            Passe sobre uma província ou aproxime-se de qualquer cidade para ver sua história.
           </p>
         </div>
 
@@ -324,9 +389,10 @@ export function EvermereMapTab() {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onPointerLeave={() => {
-            setDragging(false);
-            setHoveredCity(null);
-            setHoveredProvince(null);
+            if (!dragging && !isPinching) {
+              setHoveredCity(null);
+              setHoveredProvince(null);
+            }
           }}
         >
           <div className="flex h-full w-full items-center justify-center overflow-hidden p-2">
@@ -334,9 +400,11 @@ export function EvermereMapTab() {
               ref={mapLayerRef}
               className="relative w-full"
               style={{
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
                 transformOrigin: "center center",
-                transition: dragging ? "none" : "transform 0.14s ease-out",
+                willChange: "transform",
+                contain: "layout paint",
+                transition: dragging || isPinching ? "none" : "transform 0.14s ease-out",
               }}
             >
               {/* Crisp 100% Vector SVG generated via ImageMagick + vtracer */}

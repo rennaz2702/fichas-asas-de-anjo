@@ -326,7 +326,7 @@ export default function App() {
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
-          backgroundColor: theme === "dark" ? "rgba(13, 15, 22, 0.9)" : "rgba(232, 218, 192, 0.92)",
+          backgroundColor: theme === "dark" ? "rgba(10, 9, 13, 0.92)" : "rgba(234, 215, 178, 0.92)",
           borderColor: "var(--border-subtle)",
         }}
       >
@@ -353,7 +353,7 @@ export default function App() {
                 className="font-gothic text-[10px] uppercase tracking-widest"
                 style={{ color: "var(--text-muted)" }}
               >
-                RPG • v.1.4
+                Evermere
               </div>
             </div>
           </button>

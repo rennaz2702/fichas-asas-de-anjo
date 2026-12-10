@@ -418,10 +418,14 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
                     {selectedSession.joinCode && (
                       <button
                         type="button"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(selectedSession.joinCode ?? "");
-                          setCopiedCode(true);
-                          window.setTimeout(() => setCopiedCode(false), 1800);
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard?.writeText(selectedSession.joinCode ?? "");
+                            setCopiedCode(true);
+                            window.setTimeout(() => setCopiedCode(false), 1800);
+                          } catch {
+                            // clipboard blocked
+                          }
                         }}
                         className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
                         title="Copiar código da mesa para compartilhar com jogadores"

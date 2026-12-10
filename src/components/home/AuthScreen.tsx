@@ -78,12 +78,11 @@ export function AuthScreen({ onOpenCloudConfig }: AuthScreenProps) {
             className="font-gothic mt-1 text-xs uppercase tracking-[0.22em]"
             style={{ color: "var(--text-secondary)" }}
           >
-            Grimório Digital • v.1.4
+            Fichas de Personagem
           </p>
           <div className="rpg-divider my-5 w-36" />
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            Crie fichas fiéis ao livro oficial, gerencie seu inventário e feitiços da Septarquia,
-            vincule-se a sessões de Mestre e explore o mapa de Evermere.
+            Monte sua ficha, acompanhe sessões com o Mestre e explore o mapa de Evermere.
           </p>
 
           <button

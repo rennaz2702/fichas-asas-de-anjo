@@ -20,11 +20,11 @@ fn main() {
     };
 
     let mut cfg = Config::from_preset(Preset::Poster);
-    cfg.filter_speckle = 6;
-    cfg.color_precision = 5;
-    cfg.layer_difference = 22;
-    cfg.simplify = Some(1.2);
-    cfg.path_precision = Some(2);
+    cfg.filter_speckle = 3;
+    cfg.color_precision = 6;
+    cfg.layer_difference = 16;
+    cfg.simplify = Some(0.65);
+    cfg.path_precision = Some(1);
 
     let pipeline = cfg.build().expect("falha ao construir pipeline vtracer");
     let mut svg = pipeline.to_svg(&color_img).expect("falha ao gerar SVG");

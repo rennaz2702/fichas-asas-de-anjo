@@ -126,7 +126,9 @@ export function SheetImportModal({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* Dropzone */}
-          <div
+          <button
+            type="button"
+            aria-label="Selecionar ou soltar arquivo PDF ou DOCX da ficha"
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
@@ -139,7 +141,7 @@ export function SheetImportModal({
               if (file) void processFile(file);
             }}
             onClick={() => inputRef.current?.click()}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition"
+            className="flex w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition"
             style={{
               borderColor: dragging ? "var(--accent)" : "var(--border-strong)",
               backgroundColor: dragging ? "var(--accent-soft)" : "var(--bg-input)",
@@ -150,26 +152,25 @@ export function SheetImportModal({
               Arraste sua ficha em PDF ou DOCX aqui, ou clique para selecionar
             </p>
             <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-              Compatível com a <em>Ficha Jogável v.1.4.pdf</em> preenchida ou documentos{" "}
-              <em>.docx</em> estruturados.
+              Compatível com a ficha oficial em <em>.pdf</em> preenchida ou arquivos <em>.docx</em>.
             </p>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void processFile(file);
-              }}
-            />
-          </div>
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void processFile(file);
+            }}
+          />
 
           {(parsing || progress > 0) && (
             <ProgressBar
               progress={progress}
-              label={parsing ? "Extraindo dados da ficha com motor Rust..." : "Leitura concluída!"}
+              label={parsing ? "Lendo dados da ficha..." : "Leitura concluída!"}
             />
           )}
 
@@ -322,6 +323,73 @@ export function SheetImportModal({
                     />
                   </div>
                 ))}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <span
+                  className="rounded border px-2 py-0.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-input)",
+                  }}
+                >
+                  Perícias: <strong>{Object.keys(draft.skills ?? {}).length}</strong>
+                </span>
+                <span
+                  className="rounded border px-2 py-0.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-input)",
+                  }}
+                >
+                  Armas: <strong>{draft.weapons?.length ?? 0}</strong>
+                </span>
+                <span
+                  className="rounded border px-2 py-0.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-input)",
+                  }}
+                >
+                  Feitiços: <strong>{draft.spells?.length ?? 0}</strong>
+                </span>
+                <span
+                  className="rounded border px-2 py-0.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-input)",
+                  }}
+                >
+                  Habilidades: <strong>{draft.abilities?.length ?? 0}</strong>
+                </span>
+                <span
+                  className="rounded border px-2 py-0.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-input)",
+                  }}
+                >
+                  Itens: <strong>{draft.inventory?.length ?? 0}</strong>
+                </span>
+                {draft.currencies &&
+                  (draft.currencies.fb > 0 ||
+                    draft.currencies.tp > 0 ||
+                    draft.currencies.do > 0 ||
+                    draft.currencies.lc > 0) && (
+                    <span
+                      className="rounded border px-2 py-0.5"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        backgroundColor: "var(--bg-input)",
+                      }}
+                    >
+                      Moedas:{" "}
+                      <strong>
+                        {draft.currencies.fb}fb / {draft.currencies.tp}tp / {draft.currencies.do}do
+                        / {draft.currencies.lc}lc
+                      </strong>
+                    </span>
+                  )}
               </div>
 
               {draft.rawPreview && (
