@@ -1,0 +1,1649 @@
+import {
+  AlertTriangle,
+  ArrowUpCircle,
+  Backpack,
+  BookOpen,
+  Check,
+  Coins,
+  Edit3,
+  Flame,
+  Heart,
+  Minus,
+  Plus,
+  RotateCcw,
+  Save,
+  Shield,
+  Sparkles,
+  Swords,
+  Trash2,
+  User,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ADVENTURER_RANKS,
+  ATTRIBUTE_LIST,
+  CLASSES,
+  CONDITIONS,
+  DICE_MERGE_REFERENCE,
+  DRAGORIANO_WING_COLORS,
+  ELEMENT_INFO,
+  EVERMERE_MONTHS,
+  GUILDS,
+  MATRICES,
+  NOBLE_HOUSES,
+  RACES,
+} from "../../data/rules";
+import type { AttributeKey, CharacterSheet, InventoryItem, SkillId } from "../../types/rpg";
+import {
+  ATTRIBUTE_ABSOLUTE_MAX,
+  buildCoreAbilities,
+  computeAutoMaxHpMn,
+  computeDefenses,
+  computeInventoryStats,
+  computeMovement,
+  computeSkills,
+  getArchetypeById,
+  getAttributeBonusDie,
+  getClassById,
+  getEffectiveMaxHpMn,
+  getMatrixById,
+  getRaceById,
+  getSubclassById,
+  syncComputedVitals,
+} from "../../utils/calculations";
+import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
+
+export type SheetSubTab = "geral" | "combate" | "inventario" | "historia";
+
+interface NumericInputProps {
+  value: number;
+  min?: number;
+  max?: number;
+  onCommit: (val: number) => void;
+  className?: string;
+  title?: string;
+}
+
+/**
+ * Unblocked numeric input: allows clearing/typing multi-digit numbers freely
+ * without snapping back to `min` mid-keystroke; clamps cleanly on blur/Enter.
+ */
+function NumericInput({ value, min = 0, max, onCommit, className, title }: NumericInputProps) {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+
+  const commit = (raw: string) => {
+    const parsed = Number(raw);
+    if (raw.trim() === "" || Number.isNaN(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+    let clamped = Math.floor(parsed);
+    if (clamped < min) clamped = min;
+    if (max !== undefined && clamped > max) clamped = max;
+    setDraft(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={draft}
+      title={title}
+      onFocus={(e) => {
+        setFocused(true);
+        e.target.select();
+      }}
+      onChange={(e) => {
+        const cleaned = e.target.value.replace(/[^0-9]/g, "");
+        setDraft(cleaned);
+        if (cleaned !== "") {
+          const num = Number(cleaned);
+          if (!Number.isNaN(num) && num >= min && (max === undefined || num <= max)) {
+            onCommit(num);
+          }
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        commit(draft);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      className={className}
+    />
+  );
+}
+
+interface CharacterSheetViewProps {
+  sheet: CharacterSheet;
+  allCharacters: CharacterSheet[];
+  subTab: SheetSubTab;
+  onSubTabChange: (tab: SheetSubTab) => void;
+  saving: boolean;
+  onSwitchCharacter: (sheet: CharacterSheet) => void;
+  onChange: (updated: CharacterSheet) => void;
+  onSaveNow: (updated: CharacterSheet) => Promise<void>;
+  onCreateNew: () => void;
+}
+
+export function CharacterSheetView({
+  sheet,
+  allCharacters,
+  subTab,
+  onSubTabChange,
+  saving,
+  onSwitchCharacter,
+  onChange,
+  onSaveNow,
+  onCreateNew,
+}: CharacterSheetViewProps) {
+  const [editMode, setEditMode] = useState(false);
+  const [pickerKind, setPickerKind] = useState<PickerKind | null>(null);
+  const [skillFilter, setSkillFilter] = useState<AttributeKey | "ALL">("ALL");
+  const [savedToast, setSavedToast] = useState(false);
+
+  const race = getRaceById(sheet.raceId);
+  const matrix = getMatrixById(sheet.matrixId);
+  const cls = getClassById(sheet.classId);
+  const sub = getSubclassById(sheet.classId, sheet.subclassId);
+  const arch = getArchetypeById(sheet.archetypeId);
+
+  const autoMax = useMemo(
+    () => computeAutoMaxHpMn(sheet.archetypeId, sheet.level, sheet.attributes),
+    [sheet.archetypeId, sheet.level, sheet.attributes],
+  );
+  const { hpMax, mnMax } = getEffectiveMaxHpMn(sheet);
+  const defenses = useMemo(
+    () => computeDefenses(sheet.attributes, sheet.raceId),
+    [sheet.attributes, sheet.raceId],
+  );
+  const invStats = useMemo(() => computeInventoryStats(sheet), [sheet]);
+  const movement = useMemo(
+    () => computeMovement(sheet.attributes, sheet.raceId, invStats.isOverloaded),
+    [sheet.attributes, sheet.raceId, invStats.isOverloaded],
+  );
+  const skillRows = useMemo(
+    () => computeSkills(sheet, invStats.isOverloaded),
+    [sheet, invStats.isOverloaded],
+  );
+
+  const updateSheet = (patch: Partial<CharacterSheet>) => {
+    const merged: CharacterSheet = syncComputedVitals({
+      ...sheet,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    });
+    onChange(merged);
+  };
+
+  const handleManualSave = async () => {
+    await onSaveNow(syncComputedVitals(sheet));
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 1800);
+  };
+
+  const adjustHp = (delta: number) => {
+    const next = Math.max(0, Math.min(hpMax + 50, sheet.hpCurrent + delta));
+    updateSheet({ hpCurrent: next });
+  };
+
+  const adjustMn = (delta: number) => {
+    const next = Math.max(0, Math.min(mnMax + 50, sheet.mnCurrent + delta));
+    updateSheet({ mnCurrent: next });
+  };
+
+  const handleChangeLevel = (nextLevel: number) => {
+    const clamped = Math.max(1, Math.min(100, nextLevel));
+    const prevAuto = computeAutoMaxHpMn(sheet.archetypeId, sheet.level, sheet.attributes);
+    const nextAuto = computeAutoMaxHpMn(sheet.archetypeId, clamped, sheet.attributes);
+    const hpDelta = sheet.hpMaxOverride === null ? Math.max(0, nextAuto.hpMax - prevAuto.hpMax) : 0;
+    const mnDelta = sheet.mnMaxOverride === null ? Math.max(0, nextAuto.mnMax - prevAuto.mnMax) : 0;
+
+    updateSheet({
+      level: clamped,
+      hpCurrent: Math.max(0, sheet.hpCurrent + hpDelta),
+      mnCurrent: Math.max(0, sheet.mnCurrent + mnDelta),
+    });
+  };
+
+  const syncAbilitiesOnIdentityChange = (
+    nextRaceId: string,
+    nextClassId: string,
+    nextSubclassId: string,
+  ) => {
+    const customAndArch = sheet.abilities.filter(
+      (a) => a.source !== "Raça" && a.source !== "Classe" && a.source !== "Subclasse",
+    );
+    return [...buildCoreAbilities(nextRaceId, nextClassId, nextSubclassId), ...customAndArch];
+  };
+
+  const handleChangeRace = (newRaceId: string) => {
+    const nextRace = getRaceById(newRaceId);
+    updateSheet({
+      raceId: nextRace.id,
+      abilities: syncAbilitiesOnIdentityChange(nextRace.id, sheet.classId, sheet.subclassId),
+      bio: {
+        ...sheet.bio,
+        wingColor: nextRace.hasWingColor ? sheet.bio.wingColor || DRAGORIANO_WING_COLORS[0] : "",
+      },
+    });
+  };
+
+  const handleChangeClass = (newClassId: string) => {
+    const nextCls = getClassById(newClassId);
+    const nextSubId = nextCls.subclasses[0].id;
+    updateSheet({
+      classId: nextCls.id,
+      archetypeId: nextCls.archetype,
+      subclassId: nextSubId,
+      abilities: syncAbilitiesOnIdentityChange(sheet.raceId, nextCls.id, nextSubId),
+    });
+  };
+
+  const handleChangeSubclass = (newSubclassId: string) => {
+    updateSheet({
+      subclassId: newSubclassId,
+      abilities: syncAbilitiesOnIdentityChange(sheet.raceId, sheet.classId, newSubclassId),
+    });
+  };
+
+  const updateAttribute = (key: AttributeKey, val: number) => {
+    const clamped = Math.max(0, Math.min(ATTRIBUTE_ABSOLUTE_MAX, val));
+    updateSheet({
+      attributes: { ...sheet.attributes, [key]: clamped },
+    });
+  };
+
+  const toggleCondition = (condId: string) => {
+    const exists = sheet.activeConditions.includes(condId);
+    const next = exists
+      ? sheet.activeConditions.filter((c) => c !== condId)
+      : [...sheet.activeConditions, condId];
+    updateSheet({ activeConditions: next });
+  };
+
+  const updateSkillOverride = (skillId: SkillId, value: string) => {
+    const nextOverrides = { ...sheet.skillOverrides };
+    if (!value.trim()) {
+      delete nextOverrides[skillId];
+    } else {
+      nextOverrides[skillId] = value;
+    }
+    updateSheet({ skillOverrides: nextOverrides });
+  };
+
+  const handleAddItem = (item: InventoryItem) => {
+    const shouldExpand =
+      !sheet.inventoryExpanded && item.name.toLowerCase().includes("mochila de aventureiro");
+    updateSheet({
+      inventory: [...sheet.inventory, item],
+      ...(shouldExpand ? { inventoryExpanded: true } : {}),
+    });
+  };
+
+  const filteredSkills =
+    skillFilter === "ALL" ? skillRows : skillRows.filter((r) => r.attribute === skillFilter);
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 pb-12">
+      {/* Top Character Identity Banner */}
+      <section className="rpg-card p-5" style={{ borderTop: "3px solid var(--accent)" }}>
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {editMode ? (
+                <input
+                  value={sheet.name}
+                  onChange={(e) => updateSheet({ name: e.target.value })}
+                  className="rpg-input font-display text-xl font-bold"
+                />
+              ) : (
+                <h1 className="font-display text-2xl font-bold">{sheet.name}</h1>
+              )}
+              <span
+                className="font-gothic rounded px-2.5 py-0.5 text-xs font-bold"
+                style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
+              >
+                Nível {sheet.level} • {arch.name}
+              </span>
+              {allCharacters.length > 1 && !editMode && (
+                <select
+                  value={sheet.id}
+                  onChange={(e) => {
+                    const target = allCharacters.find((c) => c.id === e.target.value);
+                    if (target) onSwitchCharacter(target);
+                  }}
+                  aria-label="Trocar de ficha"
+                  className="rpg-input !py-0.5 text-xs"
+                >
+                  {allCharacters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      Trocar: {c.name} (Nv. {c.level})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {invStats.isOverloaded && (
+                <span
+                  className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold"
+                  style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
+                >
+                  <AlertTriangle size={12} /> Sobrecarga (-50% Desl., -1d DES)
+                </span>
+              )}
+            </div>
+
+            {editMode ? (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5">
+                <div>
+                  <label
+                    className="block text-[10px] uppercase"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Nível (1–100)
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <NumericInput
+                      value={sheet.level}
+                      min={1}
+                      max={100}
+                      onCommit={handleChangeLevel}
+                      className="rpg-input w-full !py-1 text-xs font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleChangeLevel(sheet.level + 5)}
+                      disabled={sheet.level >= 100}
+                      title="Subir +5 níveis (ganho de HP/MN automático)"
+                      className="rpg-btn-secondary flex shrink-0 items-center gap-0.5 !px-1.5 !py-1 text-[10px]"
+                    >
+                      <ArrowUpCircle size={12} /> +5
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    className="block text-[10px] uppercase"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Raça
+                  </label>
+                  <select
+                    value={sheet.raceId}
+                    onChange={(e) => handleChangeRace(e.target.value)}
+                    className="rpg-input w-full !py-1 text-xs"
+                  >
+                    {RACES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    className="block text-[10px] uppercase"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Matriz
+                  </label>
+                  <select
+                    value={sheet.matrixId}
+                    onChange={(e) => updateSheet({ matrixId: e.target.value })}
+                    className="rpg-input w-full !py-1 text-xs"
+                  >
+                    {MATRICES.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    className="block text-[10px] uppercase"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Classe
+                  </label>
+                  <select
+                    value={sheet.classId}
+                    onChange={(e) => handleChangeClass(e.target.value)}
+                    className="rpg-input w-full !py-1 text-xs"
+                  >
+                    {CLASSES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    className="block text-[10px] uppercase"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Subclasse
+                  </label>
+                  <select
+                    value={sheet.subclassId}
+                    onChange={(e) => handleChangeSubclass(e.target.value)}
+                    className="rpg-input w-full !py-1 text-xs"
+                  >
+                    {cls.subclasses.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                <strong>{race.name}</strong> • Matriz <strong>{matrix.name}</strong> •{" "}
+                <strong>
+                  {cls.name} ({sub.name})
+                </strong>
+                {race.hasWingColor && sheet.bio.wingColor ? ` • Asas: ${sheet.bio.wingColor}` : ""}
+              </p>
+            )}
+          </div>
+
+          {/* Action Buttons including prominent EDITAR toggle */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              className={
+                editMode
+                  ? "rpg-btn-primary flex items-center gap-1.5 text-xs"
+                  : "rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              }
+            >
+              <Edit3 size={14} />
+              {editMode ? "Concluir Edição" : "Editar"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleManualSave()}
+              disabled={saving}
+              className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+            >
+              {savedToast ? (
+                <Check size={14} style={{ color: "var(--success)" }} />
+              ) : (
+                <Save size={14} />
+              )}
+              {saving ? "Salvando..." : savedToast ? "Salvo!" : "Salvar"}
+            </button>
+
+            <button
+              type="button"
+              onClick={onCreateNew}
+              className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+            >
+              <Plus size={14} />
+              Nova Ficha
+            </button>
+          </div>
+        </div>
+
+        {editMode && (
+          <div
+            className="mt-3 rounded-md border px-3 py-2 text-xs"
+            style={{
+              borderColor: "var(--border-strong)",
+              backgroundColor: "var(--accent-soft)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <strong>Modo de Edição Ativo:</strong> Altere diretamente os{" "}
+            <strong>dados de bônus das perícias</strong>, ajuste <strong>HP e MN máximos</strong>,
+            suba de nível (+5 atualiza HP/MN automaticamente) ou modifique atributos, raça e classe.
+          </div>
+        )}
+
+        {/* Vitals & Defenses Strip */}
+        <div className="mt-4 grid gap-3 md:grid-cols-12">
+          {/* HP Box */}
+          <div
+            className="rounded-lg border p-3 md:col-span-4"
+            style={{ backgroundColor: "var(--hp-soft)", borderColor: "rgba(201,59,68,0.35)" }}
+          >
+            <div className="flex items-center justify-between">
+              <span
+                className="font-display flex items-center gap-1.5 text-sm font-bold"
+                style={{ color: "var(--hp-color)" }}
+              >
+                <Heart size={15} /> Pontos de Vida (HP)
+              </span>
+              <div className="flex items-center gap-1 text-sm font-bold">
+                <NumericInput
+                  value={sheet.hpCurrent}
+                  min={0}
+                  onCommit={(val) => updateSheet({ hpCurrent: val })}
+                  className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                />
+                <span>/</span>
+                {editMode ? (
+                  <NumericInput
+                    value={hpMax}
+                    min={1}
+                    onCommit={(val) => updateSheet({ hpMaxOverride: val })}
+                    className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                    title="Editar HP Máximo manualmente"
+                  />
+                ) : (
+                  <span
+                    className="font-display text-base"
+                    title={
+                      sheet.hpMaxOverride !== null
+                        ? `Valor manual (automático seria ${autoMax.hpMax})`
+                        : "Calculado automaticamente pelo arquétipo e nível"
+                    }
+                  >
+                    {hpMax}
+                    {sheet.hpMaxOverride !== null && (
+                      <span className="ml-0.5 text-[10px]" style={{ color: "var(--accent)" }}>
+                        *
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, Math.max(0, (sheet.hpCurrent / Math.max(1, hpMax)) * 100))}%`,
+                  backgroundColor: "var(--hp-color)",
+                }}
+              />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+              <div className="flex gap-1">
+                {[-5, -1, +1, +5].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => adjustHp(d)}
+                    className="rounded px-2 py-0.5 text-xs font-bold transition hover:brightness-110"
+                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
+                  >
+                    {d > 0 ? `+${d}` : d}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1">
+                {editMode && sheet.hpMaxOverride !== null && (
+                  <button
+                    type="button"
+                    onClick={() => updateSheet({ hpMaxOverride: null })}
+                    title={`Restaurar automático (${autoMax.hpMax})`}
+                    className="rounded px-1.5 py-0.5 text-[10px]"
+                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
+                  >
+                    Auto ({autoMax.hpMax})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => updateSheet({ hpCurrent: hpMax })}
+                  className="rounded px-2 py-0.5 text-[11px]"
+                  style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}
+                >
+                  Cheio
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* MN Box */}
+          <div
+            className="rounded-lg border p-3 md:col-span-4"
+            style={{ backgroundColor: "var(--mn-soft)", borderColor: "rgba(61,126,224,0.35)" }}
+          >
+            <div className="flex items-center justify-between">
+              <span
+                className="font-display flex items-center gap-1.5 text-sm font-bold"
+                style={{ color: "var(--mn-color)" }}
+              >
+                <Flame size={15} /> Pontos de Mana (MN)
+              </span>
+              <div className="flex items-center gap-1 text-sm font-bold">
+                <NumericInput
+                  value={sheet.mnCurrent}
+                  min={0}
+                  onCommit={(val) => updateSheet({ mnCurrent: val })}
+                  className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                />
+                <span>/</span>
+                {editMode ? (
+                  <NumericInput
+                    value={mnMax}
+                    min={0}
+                    onCommit={(val) => updateSheet({ mnMaxOverride: val })}
+                    className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                    title="Editar MN Máximo manualmente"
+                  />
+                ) : (
+                  <span
+                    className="font-display text-base"
+                    title={
+                      sheet.mnMaxOverride !== null
+                        ? `Valor manual (automático seria ${autoMax.mnMax})`
+                        : "Calculado automaticamente pelo arquétipo e nível"
+                    }
+                  >
+                    {mnMax}
+                    {sheet.mnMaxOverride !== null && (
+                      <span className="ml-0.5 text-[10px]" style={{ color: "var(--accent)" }}>
+                        *
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, Math.max(0, (sheet.mnCurrent / Math.max(1, mnMax)) * 100))}%`,
+                  backgroundColor: "var(--mn-color)",
+                }}
+              />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+              <div className="flex gap-1">
+                {[-5, -1, +1, +5].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => adjustMn(d)}
+                    className="rounded px-2 py-0.5 text-xs font-bold transition hover:brightness-110"
+                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
+                  >
+                    {d > 0 ? `+${d}` : d}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1">
+                {editMode && sheet.mnMaxOverride !== null && (
+                  <button
+                    type="button"
+                    onClick={() => updateSheet({ mnMaxOverride: null })}
+                    title={`Restaurar automático (${autoMax.mnMax})`}
+                    className="rounded px-1.5 py-0.5 text-[10px]"
+                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
+                  >
+                    Auto ({autoMax.mnMax})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => updateSheet({ mnCurrent: mnMax })}
+                  className="rounded px-2 py-0.5 text-[11px]"
+                  style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}
+                >
+                  Cheio
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Defenses & Movement Box */}
+          <div className="rpg-card-elevated grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 md:col-span-4 md:grid-cols-2">
+            <div
+              className="rounded p-1.5 text-center"
+              style={{ backgroundColor: "var(--bg-input)" }}
+              title="10 + INT"
+            >
+              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                Defesa Padrão
+              </div>
+              <div className="font-display text-lg font-bold" style={{ color: "var(--accent)" }}>
+                {defenses.padrao}
+              </div>
+            </div>
+            <div
+              className="rounded p-1.5 text-center"
+              style={{ backgroundColor: "var(--bg-input)" }}
+              title="Defesa Padrão + DES (+ metade de INT se Elfo com INT > 6)"
+            >
+              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                Esquiva {defenses.elfoBonus > 0 ? `(+${defenses.elfoBonus})` : ""}
+              </div>
+              <div className="font-display text-lg font-bold">{defenses.esquiva}</div>
+            </div>
+            <div
+              className="rounded p-1.5 text-center"
+              style={{ backgroundColor: "var(--bg-input)" }}
+              title="Defesa Padrão + VIT (+ metade de INT se Elfo com INT > 6)"
+            >
+              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                Bloqueio {defenses.elfoBonus > 0 ? `(+${defenses.elfoBonus})` : ""}
+              </div>
+              <div className="font-display text-lg font-bold">{defenses.bloqueio}</div>
+            </div>
+            <div
+              className="rounded p-1.5 text-center"
+              style={{ backgroundColor: "var(--bg-input)" }}
+              title={`Base ${movement.baseRace}m + floor((DES+VIT)/2)${movement.isOverloaded ? " (metade por Sobrecarga)" : ""}`}
+            >
+              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                Deslocamento
+              </div>
+              <div
+                className="font-display text-lg font-bold"
+                style={{ color: movement.isOverloaded ? "var(--danger)" : "var(--text-primary)" }}
+              >
+                {movement.effective}m
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Sub-Navigation inside Sheet */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: "geral", label: "Atributos & Perícias", icon: Shield },
+            {
+              id: "combate",
+              label: `Combate & Feitiços (${sheet.weapons.length + sheet.spells.length})`,
+              icon: Swords,
+            },
+            {
+              id: "inventario",
+              label: `Inventário (${invStats.usedSlots}/${invStats.maxSlots})`,
+              icon: Backpack,
+            },
+            { id: "historia", label: "Identidade & História", icon: User },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = subTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSubTabChange(item.id)}
+              className={
+                active
+                  ? "rpg-btn-primary flex items-center gap-2 text-xs"
+                  : "rpg-btn-secondary flex items-center gap-2 text-xs"
+              }
+            >
+              <Icon size={14} />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ================= SUB-TAB 1: ATRIBUTOS & PERÍCIAS ================= */}
+      {subTab === "geral" && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-5">
+            <div className="rpg-card p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-base font-bold" style={{ color: "var(--accent)" }}>
+                  Atributos Principais
+                </h2>
+                <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  {editMode ? "Editável (0–16)" : 'Ative "Editar" p/ alterar'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {ATTRIBUTE_LIST.map((attr) => {
+                  const val = sheet.attributes[attr.key];
+                  return (
+                    <div
+                      key={attr.key}
+                      title={attr.shortDesc}
+                      className="rpg-card-elevated flex flex-col items-center p-3 text-center"
+                    >
+                      <img src={attr.icon} alt={attr.name} className="h-9 w-9 object-contain" />
+                      <div className="font-display mt-1 text-xs font-bold tracking-wider">
+                        {attr.key} • {attr.name}
+                      </div>
+
+                      {editMode ? (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => updateAttribute(attr.key, val - 1)}
+                            className="rpg-btn-secondary !p-1"
+                          >
+                            <Minus size={12} />
+                          </button>
+                          <span className="font-display w-7 text-xl font-bold">{val}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateAttribute(attr.key, val + 1)}
+                            className="rpg-btn-secondary !p-1"
+                          >
+                            <Plus size={12} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          className="font-display mt-1 text-2xl font-bold"
+                          style={{ color: "var(--accent)" }}
+                        >
+                          {val}
+                        </div>
+                      )}
+
+                      <div
+                        className="mt-1 rounded px-2 py-0.5 text-[11px]"
+                        style={{
+                          backgroundColor: "var(--bg-input)",
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        Bônus: <strong>{getAttributeBonusDie(val)}</strong>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 11 Conditions */}
+            <div className="rpg-card p-5">
+              <h2
+                className="font-display mb-2 text-base font-bold"
+                style={{ color: "var(--accent)" }}
+              >
+                Condições Ativas ({sheet.activeConditions.length})
+              </h2>
+              <p className="mb-3 text-xs" style={{ color: "var(--text-secondary)" }}>
+                Clique para ativar ou remover condições da ficha (sincronizado com o Mestre).
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CONDITIONS.map((cond) => {
+                  const active = sheet.activeConditions.includes(cond.id);
+                  return (
+                    <button
+                      key={cond.id}
+                      type="button"
+                      onClick={() => toggleCondition(cond.id)}
+                      title={cond.effect}
+                      className="rounded-md border px-2.5 py-1 text-xs font-semibold transition"
+                      style={{
+                        borderColor: active ? "var(--danger)" : "var(--border-subtle)",
+                        backgroundColor: active ? "var(--hp-soft)" : "var(--bg-input)",
+                        color: active ? "var(--danger)" : "var(--text-secondary)",
+                      }}
+                    >
+                      {cond.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {sheet.activeConditions.length > 0 && (
+                <div
+                  className="mt-3 space-y-1.5 border-t pt-3 text-xs"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  {CONDITIONS.filter((c) => sheet.activeConditions.includes(c.id)).map((c) => (
+                    <div key={c.id}>
+                      <strong style={{ color: "var(--danger)" }}>{c.name}:</strong>{" "}
+                      <span style={{ color: "var(--text-secondary)" }}>{c.effect}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Perícias Table */}
+          <div className="rpg-card p-5 lg:col-span-7">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold" style={{ color: "var(--accent)" }}>
+                  Perícias & Dados de Bônus
+                </h2>
+                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Perícias com <strong>*</strong> exigem treinamento (mínimo 1d4).{" "}
+                  {editMode
+                    ? "Edite diretamente o dado de bônus abaixo (deixe vazio para automático)."
+                    : 'Clique em "Editar" no topo para customizar os dados de bônus.'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {(["ALL", "FOR", "DES", "MAG", "VIT", "INT", "CAR"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setSkillFilter(f)}
+                    className="rounded px-2 py-0.5 text-[11px] font-bold"
+                    style={{
+                      backgroundColor: skillFilter === f ? "var(--accent-soft)" : "var(--bg-input)",
+                      color: skillFilter === f ? "var(--accent)" : "var(--text-secondary)",
+                      border: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    {f === "ALL" ? "Todas" : f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+              {filteredSkills.map((row) => (
+                <div
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="font-display w-10 rounded py-0.5 text-center text-[11px] font-bold"
+                      style={{ backgroundColor: "var(--bg-input)", color: "var(--accent)" }}
+                    >
+                      {row.attribute}
+                    </span>
+                    <div>
+                      <span className="font-semibold">
+                        {row.name}
+                        {row.requiresTraining && (
+                          <span style={{ color: "var(--accent)" }} title="Requer mínimo 1d4">
+                            *
+                          </span>
+                        )}
+                      </span>
+                      {!row.manualOverride && row.autoExtras.length > 0 && (
+                        <span className="ml-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          {row.autoExtras.join(" • ")}
+                        </span>
+                      )}
+                      {row.manualOverride && (
+                        <span className="ml-2 text-[11px]" style={{ color: "var(--accent)" }}>
+                          (Manual)
+                        </span>
+                      )}
+                      {row.isPenalizedByOverload && (
+                        <span
+                          className="ml-2 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                          style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
+                        >
+                          -1d Sobrecarga
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {editMode ? (
+                      <>
+                        <input
+                          type="text"
+                          value={sheet.skillOverrides[row.id] ?? ""}
+                          onChange={(e) => updateSkillOverride(row.id, e.target.value)}
+                          placeholder={row.displayDice}
+                          className="rpg-input w-36 !py-1 text-right text-xs font-bold"
+                        />
+                        {sheet.skillOverrides[row.id] && (
+                          <button
+                            type="button"
+                            onClick={() => updateSkillOverride(row.id, "")}
+                            title="Restaurar cálculo automático"
+                            className="rpg-btn-secondary !p-1"
+                          >
+                            <RotateCcw size={12} />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span
+                        className="font-display rounded px-2.5 py-0.5 text-xs font-bold"
+                        title={
+                          row.blockedByTraining
+                            ? "Bloqueada: requer ao menos 1d4 para realizar o teste"
+                            : undefined
+                        }
+                        style={{
+                          backgroundColor: row.blockedByTraining
+                            ? "var(--hp-soft)"
+                            : row.manualOverride
+                              ? "var(--accent-soft)"
+                              : "var(--bg-input)",
+                          color: row.blockedByTraining
+                            ? "var(--danger)"
+                            : row.manualOverride
+                              ? "var(--accent)"
+                              : "var(--text-primary)",
+                        }}
+                      >
+                        {row.displayDice}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Dice Merge Reference */}
+            <div
+              className="mt-4 rounded-lg p-3 text-xs"
+              style={{ backgroundColor: "var(--bg-input)" }}
+            >
+              <span className="font-gothic font-bold" style={{ color: "var(--accent)" }}>
+                Fusão de Dados (v.1.4):
+              </span>{" "}
+              {DICE_MERGE_REFERENCE.map((r) => `Nv.${r.level}: ${r.rule}`).join("  |  ")}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= SUB-TAB 2: COMBATE, FEITIÇOS & HABILIDADES ================= */}
+      {subTab === "combate" && (
+        <div className="space-y-5">
+          {/* Weapons */}
+          <section className="rpg-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2
+                className="font-display flex items-center gap-2 text-lg font-bold"
+                style={{ color: "var(--accent)" }}
+              >
+                <Swords size={18} /> Armas ({sheet.weapons.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPickerKind("weapon")}
+                className="rpg-btn-primary flex items-center gap-1.5 text-xs"
+              >
+                <Plus size={14} /> Adicionar Arma
+              </button>
+            </div>
+
+            {sheet.weapons.length === 0 ? (
+              <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+                Nenhuma arma equipada. Adicione do catálogo oficial (21 armas) ou crie uma arma
+                personalizada.
+              </p>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {sheet.weapons.map((w) => (
+                  <div
+                    key={w.id}
+                    className="rpg-card-elevated flex items-start justify-between gap-3 p-3.5"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-base font-bold">{w.name}</span>
+                        <span
+                          className="rounded px-1.5 py-0.5 text-[10px]"
+                          style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
+                        >
+                          {w.category} • {w.slots} esp.
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+                        Teste: <strong>{w.attackTest}</strong> • Dano: <strong>{w.damage}</strong> •
+                        Crítico: <strong>{w.crit}</strong>
+                      </p>
+                      {w.notes && (
+                        <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                          {w.notes}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Remover a arma "${w.name}" da ficha?`)) {
+                          updateSheet({ weapons: sheet.weapons.filter((x) => x.id !== w.id) });
+                        }
+                      }}
+                      title="Remover arma"
+                      className="rounded p-1 opacity-70 hover:opacity-100"
+                      style={{ color: "var(--danger)" }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Spells grouped by GD */}
+          <section className="rpg-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2
+                className="font-display flex items-center gap-2 text-lg font-bold"
+                style={{ color: "var(--accent)" }}
+              >
+                <Sparkles size={18} /> Grimório de Feitiços ({sheet.spells.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPickerKind("spell")}
+                className="rpg-btn-primary flex items-center gap-1.5 text-xs"
+              >
+                <Plus size={14} /> Adicionar Feitiço
+              </button>
+            </div>
+
+            {sheet.spells.length === 0 ? (
+              <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+                Nenhum feitiço memorizado. Explore os 160 feitiços oficiais da Septarquia, Indizível
+                e Ruptura Absoluta.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {([15, 20, 25, 30] as const).map((gd) => {
+                  const group = sheet.spells.filter((s) => s.gd === gd);
+                  if (group.length === 0) return null;
+                  return (
+                    <div key={gd} className="space-y-2">
+                      <h3
+                        className="font-gothic text-xs uppercase tracking-widest"
+                        style={{ color: "var(--accent)" }}
+                      >
+                        Grau de Dificuldade (GD {gd})
+                      </h3>
+                      <div className="grid gap-2.5 md:grid-cols-2">
+                        {group.map((s) => {
+                          const el = ELEMENT_INFO[s.element];
+                          return (
+                            <div
+                              key={s.id}
+                              className="rpg-card-elevated flex items-start justify-between gap-2.5 p-3"
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <img
+                                  src={el.icon}
+                                  alt={el.name}
+                                  className="mt-0.5 h-7 w-7 shrink-0 object-contain"
+                                />
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-display text-sm font-bold">{s.name}</span>
+                                    <span
+                                      className="text-[11px] font-semibold"
+                                      style={{ color: "var(--mn-color)" }}
+                                    >
+                                      {s.costMn}
+                                    </span>
+                                  </div>
+                                  <p
+                                    className="mt-0.5 text-xs"
+                                    style={{ color: "var(--text-secondary)" }}
+                                  >
+                                    {s.description}
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm(`Remover o feitiço "${s.name}"?`)) {
+                                    updateSheet({
+                                      spells: sheet.spells.filter((x) => x.id !== s.id),
+                                    });
+                                  }
+                                }}
+                                title="Remover feitiço"
+                                className="rounded p-1 opacity-70 hover:opacity-100"
+                                style={{ color: "var(--danger)" }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Abilities */}
+          <section className="rpg-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2
+                className="font-display flex items-center gap-2 text-lg font-bold"
+                style={{ color: "var(--accent)" }}
+              >
+                <BookOpen size={18} /> Habilidades & Traços ({sheet.abilities.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPickerKind("ability")}
+                className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              >
+                <Plus size={14} /> Adicionar Habilidade
+              </button>
+            </div>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {sheet.abilities.map((ab) => (
+                <div
+                  key={ab.id}
+                  className="rpg-card-elevated flex items-start justify-between gap-3 p-3"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-sm font-bold">{ab.name}</span>
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px]"
+                        style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
+                      >
+                        {ab.source}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                      {ab.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Remover a habilidade "${ab.name}"?`)) {
+                        updateSheet({ abilities: sheet.abilities.filter((x) => x.id !== ab.id) });
+                      }
+                    }}
+                    title="Remover habilidade"
+                    className="rounded p-1 opacity-60 hover:opacity-100"
+                    style={{ color: "var(--danger)" }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ================= SUB-TAB 3: INVENTÁRIO & MOEDAS ================= */}
+      {subTab === "inventario" && (
+        <div className="space-y-5">
+          {/* Slot Limit & Archetype Bar */}
+          <section className="rpg-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2
+                  className="font-display flex items-center gap-2 text-lg font-bold"
+                  style={{ color: "var(--accent)" }}
+                >
+                  <Backpack size={18} /> Limite de Espaço — Arquétipo {arch.name}
+                </h2>
+                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Padrão Comum: <strong>{arch.slotsCommon} espaços</strong> | Aumentado (Mochila):{" "}
+                  <strong>{arch.slotsExpanded} espaços</strong>. Armas:{" "}
+                  <strong>{invStats.weaponSlots}</strong> esp. • Itens:{" "}
+                  <strong>{invStats.itemSlots}</strong> esp.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateSheet({ inventoryExpanded: !sheet.inventoryExpanded })}
+                  className={
+                    sheet.inventoryExpanded
+                      ? "rpg-btn-primary text-xs"
+                      : "rpg-btn-secondary text-xs"
+                  }
+                >
+                  {sheet.inventoryExpanded
+                    ? "Inventário Aumentado Ativo"
+                    : "Ativar Inventário Aumentado"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerKind("item")}
+                  className="rpg-btn-primary flex items-center gap-1.5 text-xs"
+                >
+                  <Plus size={14} /> Adicionar Item
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <span>
+                  Ocupado: {invStats.usedSlots} / {invStats.maxSlots} espaços
+                </span>
+                <span style={{ color: invStats.isOverloaded ? "var(--danger)" : "var(--success)" }}>
+                  {invStats.isOverloaded
+                    ? `SOBRECARGA (+${invStats.overloadAmount} esp.) — Deslocamento pela metade e -1d em DES!`
+                    : `${Math.max(0, Math.round((invStats.maxSlots - invStats.usedSlots) * 100) / 100)} espaços livres`}
+                </span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-black/25">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${Math.min(100, (invStats.usedSlots / Math.max(1, invStats.maxSlots)) * 100)}%`,
+                    backgroundColor: invStats.isOverloaded ? "var(--danger)" : "var(--accent)",
+                  }}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Items List */}
+          <section className="rpg-card p-5">
+            <h3 className="font-display mb-3 text-base font-bold">
+              Itens, Armaduras, Escudos & Artefatos ({sheet.inventory.length})
+            </h3>
+            {sheet.inventory.length === 0 ? (
+              <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+                {invStats.weaponSlots > 0
+                  ? `Nenhum item solto na mochila (suas armas equipadas já ocupam ${invStats.weaponSlots} espaços).`
+                  : "Mochila vazia. Adicione poções, kits, armaduras, escudos ou artefatos elementais."}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {sheet.inventory.map((item) => {
+                  const totalItemSlots = Math.round(item.slotsEach * item.quantity * 100) / 100;
+                  return (
+                    <div
+                      key={item.id}
+                      className="rpg-card-elevated flex flex-wrap items-center justify-between gap-3 p-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-sm font-bold">{item.name}</span>
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px]"
+                            style={{
+                              backgroundColor: "var(--accent-soft)",
+                              color: "var(--accent)",
+                            }}
+                          >
+                            {item.category} • {totalItemSlots} esp. total
+                          </span>
+                        </div>
+                        {item.notes && (
+                          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                            {item.notes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSheet({
+                              inventory: sheet.inventory.map((x) =>
+                                x.id === item.id
+                                  ? { ...x, quantity: Math.max(1, x.quantity - 1) }
+                                  : x,
+                              ),
+                            })
+                          }
+                          className="rpg-btn-secondary !p-1"
+                        >
+                          <Minus size={12} />
+                        </button>
+                        <span className="font-display w-7 text-center text-sm font-bold">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSheet({
+                              inventory: sheet.inventory.map((x) =>
+                                x.id === item.id ? { ...x, quantity: x.quantity + 1 } : x,
+                              ),
+                            })
+                          }
+                          className="rpg-btn-secondary !p-1"
+                        >
+                          <Plus size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Remover "${item.name}" do inventário?`)) {
+                              updateSheet({
+                                inventory: sheet.inventory.filter((x) => x.id !== item.id),
+                              });
+                            }
+                          }}
+                          title="Remover item"
+                          className="ml-1 rounded p-1"
+                          style={{ color: "var(--danger)" }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 4 Evermere Currencies */}
+          <section className="rpg-card p-5">
+            <h3
+              className="font-display mb-3 flex items-center gap-2 text-base font-bold"
+              style={{ color: "var(--accent)" }}
+            >
+              <Coins size={17} /> Moedas de Evermere
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {(
+                [
+                  { key: "fb", label: "Florim de Bronze (FB)", colorVar: "var(--currency-fb)" },
+                  { key: "tp", label: "Tálion de Prata (TP)", colorVar: "var(--currency-tp)" },
+                  { key: "do", label: "Dourin de Ouro (DO)", colorVar: "var(--currency-do)" },
+                  { key: "lc", label: "Lustrium de Cristal (LC)", colorVar: "var(--currency-lc)" },
+                ] as const
+              ).map((c) => (
+                <div key={c.key} className="rpg-card-elevated p-3">
+                  <label
+                    className="font-gothic mb-1 block text-xs font-bold"
+                    style={{ color: c.colorVar }}
+                  >
+                    {c.label}
+                  </label>
+                  <NumericInput
+                    value={sheet.currencies[c.key]}
+                    min={0}
+                    onCommit={(val) =>
+                      updateSheet({
+                        currencies: { ...sheet.currencies, [c.key]: val },
+                      })
+                    }
+                    className="rpg-input font-display w-full text-lg font-bold"
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ================= SUB-TAB 4: IDENTIDADE & HISTÓRIA (PÁG. 3) ================= */}
+      {subTab === "historia" && (
+        <section className="rpg-card space-y-5 p-6">
+          <h2 className="font-display text-lg font-bold" style={{ color: "var(--accent)" }}>
+            Identidade, Linhagem & Personalidade
+          </h2>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">Casa / Clã</label>
+              <select
+                value={sheet.bio.houseOrClan}
+                onChange={(e) =>
+                  updateSheet({ bio: { ...sheet.bio, houseOrClan: e.target.value } })
+                }
+                className="rpg-input w-full text-sm"
+              >
+                {NOBLE_HOUSES.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">Guilda / Ordem</label>
+              <select
+                value={sheet.bio.guild}
+                onChange={(e) => updateSheet({ bio: { ...sheet.bio, guild: e.target.value } })}
+                className="rpg-input w-full text-sm"
+              >
+                {GUILDS.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">
+                Grau de Aventureiro
+              </label>
+              <select
+                value={sheet.bio.adventurerRank}
+                onChange={(e) =>
+                  updateSheet({ bio: { ...sheet.bio, adventurerRank: e.target.value } })
+                }
+                className="rpg-input w-full text-sm"
+              >
+                {ADVENTURER_RANKS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label className="font-gothic mb-1 block text-xs uppercase">Mês Nasc.</label>
+                <select
+                  value={sheet.bio.birthMonth}
+                  onChange={(e) =>
+                    updateSheet({ bio: { ...sheet.bio, birthMonth: e.target.value } })
+                  }
+                  className="rpg-input w-full text-xs"
+                >
+                  {EVERMERE_MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-gothic mb-1 block text-xs uppercase">Dia</label>
+                <NumericInput
+                  value={typeof sheet.bio.birthDay === "number" ? sheet.bio.birthDay : 1}
+                  min={1}
+                  max={25}
+                  onCommit={(val) => updateSheet({ bio: { ...sheet.bio, birthDay: val } })}
+                  className="rpg-input w-full text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {race.hasWingColor && (
+            <div className="max-w-sm">
+              <label className="font-gothic mb-1 block text-xs uppercase">
+                Cor da Asa (Dragoriano)
+              </label>
+              <select
+                value={sheet.bio.wingColor || DRAGORIANO_WING_COLORS[0]}
+                onChange={(e) => updateSheet({ bio: { ...sheet.bio, wingColor: e.target.value } })}
+                className="rpg-input w-full text-sm"
+              >
+                {DRAGORIANO_WING_COLORS.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {(
+              [
+                { key: "appearance", label: "Aparência Física" },
+                { key: "personality", label: "Personalidade" },
+                { key: "past", label: "Passado & Origens" },
+                { key: "goal", label: "Objetivo Principal" },
+                { key: "fear", label: "Medo / Fraqueza" },
+                { key: "quirk", label: "Mania / Costume" },
+              ] as const
+            ).map((field) => (
+              <div key={field.key}>
+                <label
+                  className="font-gothic mb-1 block text-xs uppercase"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {field.label}
+                </label>
+                <textarea
+                  rows={3}
+                  value={sheet.bio[field.key]}
+                  onChange={(e) =>
+                    updateSheet({ bio: { ...sheet.bio, [field.key]: e.target.value } })
+                  }
+                  className="rpg-input w-full text-sm"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <label
+              className="font-gothic mb-1 block text-xs uppercase"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Anotações da Campanha
+            </label>
+            <textarea
+              rows={4}
+              value={sheet.bio.notes}
+              onChange={(e) => updateSheet({ bio: { ...sheet.bio, notes: e.target.value } })}
+              placeholder="Contatos, pistas, dívidas, diário de viagem..."
+              className="rpg-input w-full text-sm"
+            />
+          </div>
+        </section>
+      )}
+
+      {/* Catalog Modal */}
+      <CatalogPickerModal
+        kind={pickerKind}
+        archetypeId={sheet.archetypeId}
+        onClose={() => setPickerKind(null)}
+        onAddWeapon={(w) => updateSheet({ weapons: [...sheet.weapons, w] })}
+        onAddSpell={(s) => updateSheet({ spells: [...sheet.spells, s] })}
+        onAddItem={handleAddItem}
+        onAddAbility={(ab) => updateSheet({ abilities: [...sheet.abilities, ab] })}
+      />
+    </div>
+  );
+}

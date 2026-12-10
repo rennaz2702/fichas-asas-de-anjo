@@ -1,0 +1,78 @@
+version: 1
+project:
+  name: fichas-asas-de-anjo
+  tsconfig: tsconfig.json
+
+layers:
+  - name: domain
+    match:
+      - "src/types/**"
+      - "src/data/**"
+  - name: rules
+    match:
+      - "src/utils/**"
+  - name: services
+    match:
+      - "src/services/**"
+  - name: observability
+    match:
+      - "src/observability/**"
+  - name: context
+    match:
+      - "src/context/**"
+  - name: ui
+    match:
+      - "src/components/**"
+      - "src/App.tsx"
+
+rules:
+  - name: domain-isolated-from-ui
+    type: forbidden-import
+    from:
+      layer: domain
+    to:
+      layer: ui
+  - name: domain-isolated-from-services
+    type: forbidden-import
+    from:
+      layer: domain
+    to:
+      layer: services
+  - name: domain-isolated-from-context
+    type: forbidden-import
+    from:
+      layer: domain
+    to:
+      layer: context
+  - name: domain-isolated-from-observability
+    type: forbidden-import
+    from:
+      layer: domain
+    to:
+      layer: observability
+  - name: rules-isolated-from-ui
+    type: forbidden-import
+    from:
+      layer: rules
+    to:
+      layer: ui
+  - name: rules-isolated-from-services
+    type: forbidden-import
+    from:
+      layer: rules
+    to:
+      layer: services
+  - name: rules-isolated-from-context
+    type: forbidden-import
+    from:
+      layer: rules
+    to:
+      layer: context
+  - name: rules-isolated-from-observability
+    type: forbidden-import
+    from:
+      layer: rules
+    to:
+      layer: observability
+  - name: no-cycles
+    type: no-cycles

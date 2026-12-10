@@ -1,0 +1,421 @@
+import { ARCHETYPES, CLASSES, MATRICES, RACES, SKILLS } from "../data/rules";
+import type {
+  AbilityEntry,
+  ArchetypeId,
+  AttributeKey,
+  CharacterSheet,
+  SkillId,
+} from "../types/rpg";
+
+const _ATTRIBUTE_MIN = 0;
+export const ATTRIBUTE_START_MAX = 6;
+export const ATTRIBUTE_ABSOLUTE_MAX = 16;
+const STARTING_FREE_POINTS = 3;
+
+export interface StartingBonusBreakdown {
+  base: Record<AttributeKey, number>;
+  sources: Record<AttributeKey, string[]>;
+  extraHumanFreePoint: boolean;
+  totalFreePoints: number;
+}
+
+export function createZeroAttributes(): Record<AttributeKey, number> {
+  return { FOR: 0, DES: 0, MAG: 0, VIT: 0, INT: 0, CAR: 0 };
+}
+
+export function getRaceById(id: string) {
+  return RACES.find((r) => r.id === id) ?? RACES[0];
+}
+
+export function getMatrixById(id: string) {
+  return MATRICES.find((m) => m.id === id) ?? MATRICES[0];
+}
+
+export function getClassById(id: string) {
+  return CLASSES.find((c) => c.id === id) ?? CLASSES[0];
+}
+
+export function getSubclassById(classId: string, subclassId: string) {
+  const cls = getClassById(classId);
+  return cls.subclasses.find((s) => s.id === subclassId) ?? cls.subclasses[0];
+}
+
+export function getArchetypeById(id: ArchetypeId) {
+  return ARCHETYPES[id] ?? ARCHETYPES.pugnadores;
+}
+
+export function buildCoreAbilities(
+  raceId: string,
+  classId: string,
+  subclassId: string,
+): AbilityEntry[] {
+  const race = getRaceById(raceId);
+  const cls = getClassById(classId);
+  const sub = getSubclassById(classId, subclassId);
+
+  return [
+    ...race.traits.map((t, i) => ({
+      id: `race-${race.id}-${i}`,
+      name: `Traço Racial (${race.name})`,
+      source: "Raça" as const,
+      description: t,
+    })),
+    ...cls.features.map((f, i) => ({
+      id: `class-${cls.id}-${i}`,
+      name: f.split(":")[0] || `Habilidade (${cls.name})`,
+      source: "Classe" as const,
+      description: f,
+    })),
+    ...sub.features.map((f, i) => ({
+      id: `sub-${sub.id}-${i}`,
+      name: f,
+      source: "Subclasse" as const,
+      description: `${sub.description} (Subclasse ${sub.name} de ${cls.name}).`,
+    })),
+  ];
+}
+
+/**
+ * Calculates free starting attribute bonuses (+1 Raça, +1 Classe, +1 Subclasse)
+ * and checks the Humano passive (if 3 non-zero attributes share the same value, +1 free point).
+ */
+export function getStartingBonuses(
+  raceId: string,
+  classId: string,
+  subclassId: string,
+  currentAttributes?: Record<AttributeKey, number>,
+): StartingBonusBreakdown {
+  const base = createZeroAttributes();
+  const sources: Record<AttributeKey, string[]> = {
+    FOR: [],
+    DES: [],
+    MAG: [],
+    VIT: [],
+    INT: [],
+    CAR: [],
+  };
+
+  const race = getRaceById(raceId);
+  const cls = getClassById(classId);
+  const sub = getSubclassById(classId, subclassId);
+
+  base[race.bonusAttr] += 1;
+  sources[race.bonusAttr].push(`Raça (${race.name})`);
+
+  base[cls.bonusAttr] += 1;
+  sources[cls.bonusAttr].push(`Classe (${cls.name})`);
+
+  base[sub.bonusAttr] += 1;
+  sources[sub.bonusAttr].push(`Subclasse (${sub.name})`);
+
+  let extraHumanFreePoint = false;
+  if (race.id === "humano" && currentAttributes) {
+    const counts = new Map<number, number>();
+    for (const val of Object.values(currentAttributes)) {
+      if (val <= 0) continue; // Only non-zero triples trigger the bonus to avoid starting with 4 zeros
+      counts.set(val, (counts.get(val) ?? 0) + 1);
+      if ((counts.get(val) ?? 0) >= 3) {
+        extraHumanFreePoint = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    base,
+    sources,
+    extraHumanFreePoint,
+    totalFreePoints: STARTING_FREE_POINTS + (extraHumanFreePoint ? 1 : 0),
+  };
+}
+
+/**
+ * Perícia base bonus die by attribute value (v.1.4 rulebook):
+ * 0 -> Sem bônus, 1-3 -> 1d4, 4-6 -> 1d6, 7-9 -> 1d8,
+ * 10-12 -> 1d10, 13-15 -> 1d12, 16 -> 1d20
+ */
+export function getAttributeBonusDie(attrValue: number): string {
+  const v = Math.max(0, Math.min(ATTRIBUTE_ABSOLUTE_MAX, Math.floor(attrValue)));
+  if (v <= 0) return "Sem bônus";
+  if (v <= 3) return "1d4";
+  if (v <= 6) return "1d6";
+  if (v <= 9) return "1d8";
+  if (v <= 12) return "1d10";
+  if (v <= 15) return "1d12";
+  return "1d20";
+}
+
+export interface ComputedDefenses {
+  padrao: number;
+  esquiva: number;
+  bloqueio: number;
+  elfoBonus: number;
+}
+
+export function computeDefenses(
+  attributes: Record<AttributeKey, number>,
+  raceId: string,
+): ComputedDefenses {
+  const padrao = 10 + attributes.INT;
+  const elfoBonus = raceId === "elfo" && attributes.INT > 6 ? Math.floor(attributes.INT / 2) : 0;
+  return {
+    padrao,
+    esquiva: padrao + attributes.DES + elfoBonus,
+    bloqueio: padrao + attributes.VIT + elfoBonus,
+    elfoBonus,
+  };
+}
+
+export interface ComputedInventory {
+  weaponSlots: number;
+  itemSlots: number;
+  usedSlots: number;
+  maxSlots: number;
+  isOverloaded: boolean;
+  overloadAmount: number;
+}
+
+export function computeInventoryStats(
+  sheet: Pick<CharacterSheet, "archetypeId" | "inventoryExpanded" | "weapons" | "inventory">,
+): ComputedInventory {
+  const arch = getArchetypeById(sheet.archetypeId);
+  const maxSlots = sheet.inventoryExpanded ? arch.slotsExpanded : arch.slotsCommon;
+  const weaponSlots =
+    Math.round(sheet.weapons.reduce((acc, w) => acc + Math.max(0, w.slots || 0), 0) * 100) / 100;
+  const itemSlots =
+    Math.round(
+      sheet.inventory.reduce(
+        (acc, item) => acc + Math.max(0, item.quantity || 0) * Math.max(0, item.slotsEach || 0),
+        0,
+      ) * 100,
+    ) / 100;
+  const usedSlots = Math.round((weaponSlots + itemSlots) * 100) / 100;
+  const isOverloaded = usedSlots > maxSlots;
+  return {
+    weaponSlots,
+    itemSlots,
+    usedSlots,
+    maxSlots,
+    isOverloaded,
+    overloadAmount: isOverloaded ? Math.round((usedSlots - maxSlots) * 100) / 100 : 0,
+  };
+}
+
+export interface ComputedMovement {
+  baseRace: number;
+  normal: number;
+  effective: number;
+  isOverloaded: boolean;
+}
+
+export function computeMovement(
+  attributes: Record<AttributeKey, number>,
+  raceId: string,
+  isOverloaded: boolean,
+): ComputedMovement {
+  const race = getRaceById(raceId);
+  const normal = race.baseMovement + Math.floor((attributes.DES + attributes.VIT) / 2);
+  return {
+    baseRace: race.baseMovement,
+    normal,
+    effective: isOverloaded ? Math.floor(normal / 2) : normal,
+    isOverloaded,
+  };
+}
+
+/**
+ * Calculates auto HP and MN maximums for a given archetype, level, and attributes.
+ * Level 1: baseHp / baseMn
+ * Every 5 levels (5, 10, ..., 70): +hpGainLow+VIT / +mnGainLow+MAG
+ * Levels 75, 80, ..., 95: +hpGainMid+VIT / +mnGainMid+MAG
+ * Level 100: +hpGainMax+VIT / +mnGainMax+MAG
+ */
+export function computeAutoMaxHpMn(
+  archetypeId: ArchetypeId,
+  level: number,
+  attributes: Record<AttributeKey, number>,
+): { hpMax: number; mnMax: number; milestones: number } {
+  const arch = getArchetypeById(archetypeId);
+  let hp = arch.baseHp;
+  let mn = arch.baseMn;
+  let milestones = 0;
+
+  const clampedLevel = Math.max(1, Math.min(100, Math.floor(level)));
+  for (let lvl = 5; lvl <= clampedLevel; lvl += 5) {
+    milestones += 1;
+    if (lvl <= 70) {
+      hp += arch.hpGainLow + attributes.VIT;
+      mn += arch.mnGainLow + attributes.MAG;
+    } else if (lvl < 100) {
+      hp += arch.hpGainMid + attributes.VIT;
+      mn += arch.mnGainMid + attributes.MAG;
+    } else {
+      hp += arch.hpGainMax + attributes.VIT;
+      mn += arch.mnGainMax + attributes.MAG;
+    }
+  }
+
+  return { hpMax: hp, mnMax: mn, milestones };
+}
+
+export function getEffectiveMaxHpMn(sheet: CharacterSheet): { hpMax: number; mnMax: number } {
+  const auto = computeAutoMaxHpMn(sheet.archetypeId, sheet.level, sheet.attributes);
+  return {
+    hpMax:
+      sheet.hpMaxOverride !== null && sheet.hpMaxOverride !== undefined
+        ? sheet.hpMaxOverride
+        : auto.hpMax,
+    mnMax:
+      sheet.mnMaxOverride !== null && sheet.mnMaxOverride !== undefined
+        ? sheet.mnMaxOverride
+        : auto.mnMax,
+  };
+}
+
+export function syncComputedVitals(sheet: CharacterSheet): CharacterSheet {
+  const { hpMax, mnMax } = getEffectiveMaxHpMn(sheet);
+  if (sheet.hpMax === hpMax && sheet.mnMax === mnMax) return sheet;
+  return { ...sheet, hpMax, mnMax };
+}
+
+export interface ComputedSkillRow {
+  id: SkillId;
+  name: string;
+  attribute: AttributeKey;
+  requiresTraining: boolean;
+  baseDie: string;
+  autoExtras: string[];
+  manualOverride: string;
+  displayDice: string;
+  blockedByTraining: boolean;
+  isPenalizedByOverload: boolean;
+}
+
+export function computeSkills(
+  sheet: CharacterSheet,
+  isOverloadedOverride?: boolean,
+): ComputedSkillRow[] {
+  const race = getRaceById(sheet.raceId);
+  const matrix = getMatrixById(sheet.matrixId);
+  const isOverloaded =
+    isOverloadedOverride !== undefined
+      ? isOverloadedOverride
+      : computeInventoryStats(sheet).isOverloaded;
+
+  return SKILLS.map((skill) => {
+    const attrVal = sheet.attributes[skill.attribute] ?? 0;
+    const baseDie = getAttributeBonusDie(attrVal);
+    const autoExtras: string[] = [];
+
+    let hasPermanentDie = baseDie !== "Sem bônus";
+
+    if (matrix.bonusSkill === skill.id) {
+      autoExtras.push(`${matrix.bonusDice} (Matriz ${matrix.name})`);
+      hasPermanentDie = true;
+    }
+    const raceSkillBonus = race.skillBonuses?.[skill.id];
+    if (raceSkillBonus) {
+      autoExtras.push(`${raceSkillBonus} (${race.name})`);
+      // Situational 1x/sessão bonuses (e.g. Anão) do not grant permanent training
+      if (!raceSkillBonus.toLowerCase().includes("1x/")) {
+        hasPermanentDie = true;
+      }
+    }
+    const raceAttrBonus = race.attrSkillBonuses?.[skill.attribute];
+    if (raceAttrBonus) {
+      autoExtras.push(`${raceAttrBonus} (${race.name})`);
+      hasPermanentDie = true;
+    }
+
+    const manualOverride = (sheet.skillOverrides[skill.id] ?? "").trim();
+
+    let displayDice = "";
+    if (manualOverride) {
+      displayDice = manualOverride;
+    } else {
+      const parts: string[] = [];
+      if (baseDie !== "Sem bônus") parts.push(baseDie);
+      if (matrix.bonusSkill === skill.id) parts.push(matrix.bonusDice);
+      if (raceSkillBonus) parts.push(raceSkillBonus);
+      if (raceAttrBonus) parts.push(raceAttrBonus);
+      displayDice = parts.length > 0 ? parts.join(" ") : "Sem bônus";
+    }
+
+    const blockedByTraining = skill.requiresTraining && !manualOverride && !hasPermanentDie;
+
+    return {
+      id: skill.id,
+      name: skill.name,
+      attribute: skill.attribute,
+      requiresTraining: skill.requiresTraining,
+      baseDie,
+      autoExtras,
+      manualOverride,
+      displayDice,
+      blockedByTraining,
+      isPenalizedByOverload: isOverloaded && skill.attribute === "DES",
+    };
+  });
+}
+
+export function createNewCharacterSheet(params: {
+  id: string;
+  ownerId: string;
+  ownerNickname?: string;
+  name: string;
+  raceId: string;
+  matrixId: string;
+  classId: string;
+  subclassId: string;
+  attributes: Record<AttributeKey, number>;
+  wingColor?: string;
+}): CharacterSheet {
+  const race = getRaceById(params.raceId);
+  const cls = getClassById(params.classId);
+  const sub = getSubclassById(params.classId, params.subclassId);
+  const arch = getArchetypeById(cls.archetype);
+
+  return {
+    id: params.id,
+    ownerId: params.ownerId,
+    ownerNickname: params.ownerNickname,
+    name: params.name.trim() || "Aventureiro sem Nome",
+    level: 1,
+    raceId: race.id,
+    matrixId: params.matrixId,
+    archetypeId: arch.id,
+    classId: cls.id,
+    subclassId: sub.id,
+    attributes: { ...params.attributes },
+    hpCurrent: arch.baseHp,
+    hpMax: arch.baseHp,
+    hpMaxOverride: null,
+    mnCurrent: arch.baseMn,
+    mnMax: arch.baseMn,
+    mnMaxOverride: null,
+    skillOverrides: {},
+    activeConditions: [],
+    weapons: [],
+    spells: [],
+    abilities: buildCoreAbilities(race.id, cls.id, sub.id),
+    inventory: [],
+    inventoryExpanded: false,
+    currencies: { fb: 0, tp: 0, do: 0, lc: 0 },
+    bio: {
+      houseOrClan: "Nenhuma / Plebeu",
+      guild: "Asas de Anjo",
+      adventurerRank: "Grau D",
+      birthMonth: "Aquael (Água)",
+      birthDay: 1,
+      wingColor: race.hasWingColor ? (params.wingColor ?? "") : "",
+      appearance: "",
+      personality: "",
+      past: "",
+      goal: "",
+      fear: "",
+      quirk: "",
+      notes: "",
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}

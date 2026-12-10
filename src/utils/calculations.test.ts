@@ -1,0 +1,211 @@
+import { describe, expect, it } from "vitest";
+import {
+  ARCHETYPE_ABILITIES_CATALOG,
+  ITEM_CATALOG,
+  SPELL_CATALOG,
+  WEAPON_CATALOG,
+} from "../data/catalog";
+import { EVERMERE_CITIES } from "../data/evermere";
+import { CLASSES, CONDITIONS, MATRICES, RACES, SKILLS } from "../data/rules";
+import {
+  isSupabaseServiceRoleKey,
+  normalizeSearchText,
+  validateNickname,
+} from "../services/dataService";
+import {
+  buildCoreAbilities,
+  computeAutoMaxHpMn,
+  computeDefenses,
+  computeInventoryStats,
+  computeMovement,
+  computeSkills,
+  createNewCharacterSheet,
+  getAttributeBonusDie,
+  getStartingBonuses,
+  syncComputedVitals,
+} from "./calculations";
+
+describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
+  it("contains complete official rulebook counts", () => {
+    expect(RACES).toHaveLength(18);
+    expect(MATRICES).toHaveLength(18);
+    expect(CLASSES).toHaveLength(21);
+    expect(CLASSES.reduce((sum, c) => sum + c.subclasses.length, 0)).toBe(42);
+    expect(SKILLS).toHaveLength(24);
+    expect(CONDITIONS).toHaveLength(11);
+    expect(WEAPON_CATALOG).toHaveLength(21);
+    expect(ARCHETYPE_ABILITIES_CATALOG).toHaveLength(27);
+    expect(SPELL_CATALOG).toHaveLength(160);
+    expect(ITEM_CATALOG.length).toBeGreaterThanOrEqual(50);
+    expect(EVERMERE_CITIES.length).toBeGreaterThanOrEqual(28);
+  });
+
+  it("calculates starting free bonuses from Race + Class + Subclass", () => {
+    const bonus = getStartingBonuses("dragoriano", "guerreiro", "campeao");
+    expect(bonus.base.FOR).toBe(3);
+    expect(bonus.base.DES).toBe(0);
+    expect(bonus.totalFreePoints).toBe(3);
+  });
+
+  it("grants Humano +1 extra free point only for 3 equal non-zero attributes (never 0,0,0)", () => {
+    const withZeros = { FOR: 2, DES: 0, MAG: 0, VIT: 0, INT: 0, CAR: 1 };
+    expect(
+      getStartingBonuses("humano", "guerreiro", "campeao", withZeros).extraHumanFreePoint,
+    ).toBe(false);
+
+    const withTripleNonZero = { FOR: 2, DES: 2, MAG: 2, VIT: 1, INT: 0, CAR: 1 };
+    const bonus = getStartingBonuses("humano", "guerreiro", "campeao", withTripleNonZero);
+    expect(bonus.extraHumanFreePoint).toBe(true);
+    expect(bonus.totalFreePoints).toBe(4);
+  });
+
+  it("maps attribute values to exact perícia bonus dice", () => {
+    expect(getAttributeBonusDie(0)).toBe("Sem bônus");
+    expect(getAttributeBonusDie(1)).toBe("1d4");
+    expect(getAttributeBonusDie(3)).toBe("1d4");
+    expect(getAttributeBonusDie(4)).toBe("1d6");
+    expect(getAttributeBonusDie(6)).toBe("1d6");
+    expect(getAttributeBonusDie(7)).toBe("1d8");
+    expect(getAttributeBonusDie(9)).toBe("1d8");
+    expect(getAttributeBonusDie(10)).toBe("1d10");
+    expect(getAttributeBonusDie(12)).toBe("1d10");
+    expect(getAttributeBonusDie(13)).toBe("1d12");
+    expect(getAttributeBonusDie(15)).toBe("1d12");
+    expect(getAttributeBonusDie(16)).toBe("1d20");
+  });
+
+  it("computes Defenses including Elfo passive when INT > 6", () => {
+    const normal = computeDefenses({ FOR: 2, DES: 4, MAG: 2, VIT: 3, INT: 8, CAR: 1 }, "humano");
+    expect(normal.padrao).toBe(18);
+    expect(normal.esquiva).toBe(22);
+    expect(normal.bloqueio).toBe(21);
+    expect(normal.elfoBonus).toBe(0);
+
+    const elfoLow = computeDefenses({ FOR: 2, DES: 4, MAG: 2, VIT: 3, INT: 6, CAR: 1 }, "elfo");
+    expect(elfoLow.elfoBonus).toBe(0);
+
+    const elfoHigh = computeDefenses({ FOR: 2, DES: 4, MAG: 2, VIT: 3, INT: 9, CAR: 1 }, "elfo");
+    expect(elfoHigh.elfoBonus).toBe(4);
+    expect(elfoHigh.padrao).toBe(19);
+    expect(elfoHigh.esquiva).toBe(27);
+    expect(elfoHigh.bloqueio).toBe(26);
+  });
+
+  it("computes inventory limits, halves movement and penalizes DES skills when overloaded", () => {
+    const sheet = createNewCharacterSheet({
+      id: "char-1",
+      ownerId: "u1",
+      name: "Kaelen",
+      raceId: "silfiano",
+      matrixId: "aventureiro",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: { FOR: 3, DES: 4, MAG: 0, VIT: 2, INT: 1, CAR: 0 },
+    });
+
+    const invEmpty = computeInventoryStats(sheet);
+    expect(invEmpty.maxSlots).toBe(10);
+    expect(invEmpty.isOverloaded).toBe(false);
+    expect(computeMovement(sheet.attributes, sheet.raceId, invEmpty.isOverloaded).effective).toBe(
+      15,
+    );
+
+    sheet.inventory.push({
+      id: "i1",
+      name: "Armadura de Placas",
+      category: "Armadura",
+      quantity: 2,
+      slotsEach: 6,
+    });
+    const invOver = computeInventoryStats(sheet);
+    expect(invOver.usedSlots).toBe(12);
+    expect(invOver.isOverloaded).toBe(true);
+    expect(computeMovement(sheet.attributes, sheet.raceId, invOver.isOverloaded).effective).toBe(7);
+
+    const skillsOver = computeSkills(sheet, true);
+    expect(skillsOver.find((s) => s.id === "acrobacia")!.isPenalizedByOverload).toBe(true);
+    expect(skillsOver.find((s) => s.id === "violencia")!.isPenalizedByOverload).toBe(false);
+
+    sheet.inventoryExpanded = true;
+    expect(computeInventoryStats(sheet).isOverloaded).toBe(false);
+  });
+
+  it("computes auto HP/MN progression across all level tiers (1, 5, 10, 75, 100) and syncs stored vitals", () => {
+    const attrs = { FOR: 4, DES: 2, MAG: 3, VIT: 4, INT: 2, CAR: 1 };
+    expect(computeAutoMaxHpMn("pugnadores", 1, attrs)).toMatchObject({ hpMax: 15, mnMax: 13 });
+    expect(computeAutoMaxHpMn("pugnadores", 5, attrs)).toMatchObject({ hpMax: 24, mnMax: 19 });
+    expect(computeAutoMaxHpMn("pugnadores", 10, attrs)).toMatchObject({ hpMax: 33, mnMax: 25 });
+
+    // 14 milestones <= 70: 15 + 14*(5+4) = 141 HP; + lvl 75 (7+4 = 11) = 152 HP
+    const lvl75 = computeAutoMaxHpMn("pugnadores", 75, attrs);
+    expect(lvl75.hpMax).toBe(152);
+    expect(lvl75.mnMax).toBe(13 + 14 * (3 + 3) + (5 + 3));
+
+    // Lvl 100: 14 low + 5 mid (75..95) + 1 max (100: 10+4=14)
+    const lvl100 = computeAutoMaxHpMn("pugnadores", 100, attrs);
+    expect(lvl100.hpMax).toBe(15 + 14 * 9 + 5 * 11 + 14);
+    expect(lvl100.mnMax).toBe(13 + 14 * 6 + 5 * 8 + 11);
+
+    const sheet = createNewCharacterSheet({
+      id: "char-lvl",
+      ownerId: "u1",
+      name: "Veterano",
+      raceId: "humano",
+      matrixId: "soldado",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: attrs,
+    });
+    sheet.level = 10;
+    const synced = syncComputedVitals(sheet);
+    expect(synced.hpMax).toBe(33);
+    expect(synced.mnMax).toBe(25);
+  });
+
+  it("keeps Anão 1x/session bonus from unblocking training and supports Clarion/override skills", () => {
+    const anao = createNewCharacterSheet({
+      id: "char-anao",
+      ownerId: "u1",
+      name: "Doran",
+      raceId: "anao",
+      matrixId: "soldado",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: { FOR: 2, DES: 0, MAG: 0, VIT: 2, INT: 0, CAR: 0 },
+    });
+    const engAcao = computeSkills(anao).find((r) => r.id === "engenharia_acao")!;
+    expect(engAcao.blockedByTraining).toBe(true);
+
+    const clarion = createNewCharacterSheet({
+      id: "char-2",
+      ownerId: "u1",
+      name: "Lyra",
+      raceId: "clarion",
+      matrixId: "herbalista",
+      classId: "mago",
+      subclassId: "destrutivo",
+      attributes: { FOR: 0, DES: 1, MAG: 4, VIT: 1, INT: 4, CAR: 0 },
+    });
+    const rows = computeSkills(clarion);
+    expect(rows.find((r) => r.id === "violencia")!.blockedByTraining).toBe(true);
+    expect(rows.find((r) => r.id === "socorro")!.autoExtras.length).toBe(2);
+
+    clarion.skillOverrides.violencia = "1d8 + 1d4";
+    const updatedViolencia = computeSkills(clarion).find((r) => r.id === "violencia")!;
+    expect(updatedViolencia.displayDice).toBe("1d8 + 1d4");
+    expect(updatedViolencia.blockedByTraining).toBe(false);
+    expect(buildCoreAbilities("elfo", "mago", "destrutivo").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("validates nicknames, normalizes accents for search, and detects Supabase service_role JWT", () => {
+    expect(validateNickname("kaelen_01")).toBe("kaelen_01");
+    expect(() => validateNickname("..bad..")).toThrow();
+    expect(() => validateNickname("ab")).toThrow();
+    expect(normalizeSearchText("Atlántica Poção Água")).toBe("atlantica pocao agua");
+
+    const fakeServiceJwt = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ role: "service_role" }))}.sig`;
+    const fakeAnonJwt = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ role: "anon" }))}.sig`;
+    expect(isSupabaseServiceRoleKey(fakeServiceJwt)).toBe(true);
+    expect(isSupabaseServiceRoleKey(fakeAnonJwt)).toBe(false);
+  });
+});

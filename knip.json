@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["src/main.tsx", "e2e/*.spec.ts"],
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [
+    "@fontsource/cinzel",
+    "@fontsource/crimson-pro",
+    "@fontsource/texturina",
+    "@tailwindcss/vite",
+    "tailwindcss",
+    "@stryker-mutator/vitest-runner",
+    "arch-contract",
+    "@commitlint/cli",
+    "@commitlint/config-conventional",
+    "husky",
+    "electron",
+    "electron-builder",
+    "concurrently",
+    "wait-on",
+    "@tauri-apps/cli",
+    "@vitest/coverage-v8"
+  ]
+}

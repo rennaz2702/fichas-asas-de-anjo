@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+target/
+coverage/
+playwright-report/
+test-results/
+reports/
+*.keystore
+.env
+.env.local
+*.log

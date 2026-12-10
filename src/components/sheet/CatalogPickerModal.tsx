@@ -1,0 +1,779 @@
+import { Check, Plus, Search, Sparkles, X } from "lucide-react";
+import type React from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ARCHETYPE_ABILITIES_CATALOG,
+  ITEM_CATALOG,
+  SPELL_CATALOG,
+  WEAPON_CATALOG,
+} from "../../data/catalog";
+import { ELEMENT_INFO } from "../../data/rules";
+import { makeUuid, normalizeSearchText } from "../../services/dataService";
+import type {
+  AbilityEntry,
+  ArchetypeId,
+  ElementId,
+  InventoryItem,
+  SpellEntry,
+  WeaponEntry,
+} from "../../types/rpg";
+
+export type PickerKind = "weapon" | "spell" | "item" | "ability";
+
+interface CatalogPickerModalProps {
+  kind: PickerKind | null;
+  archetypeId: ArchetypeId;
+  onClose: () => void;
+  onAddWeapon: (w: WeaponEntry) => void;
+  onAddSpell: (s: SpellEntry) => void;
+  onAddItem: (i: InventoryItem) => void;
+  onAddAbility: (a: AbilityEntry) => void;
+}
+
+export function CatalogPickerModal({
+  kind,
+  archetypeId,
+  onClose,
+  onAddWeapon,
+  onAddSpell,
+  onAddItem,
+  onAddAbility,
+}: CatalogPickerModalProps) {
+  const [tab, setTab] = useState<"catalog" | "custom">("catalog");
+  const [search, setSearch] = useState("");
+  const [elementFilter, setElementFilter] = useState<ElementId | "all">("all");
+  const [gdFilter, setGdFilter] = useState<number | "all">("all");
+  const [itemCatFilter, setItemCatFilter] = useState<string>("all");
+  const [addedCounts, setAddedCounts] = useState<Record<string, number>>({});
+
+  // Custom Weapon state
+  const [cwName, setCwName] = useState("");
+  const [cwTest, setCwTest] = useState("Violência");
+  const [cwDmg, setCwDmg] = useState("1d8 corte");
+  const [cwCrit, setCwCrit] = useState("2x");
+  const [cwSlots, setCwSlots] = useState("2");
+  const [cwNotes, setCwNotes] = useState("");
+
+  // Custom Spell state
+  const [csName, setCsName] = useState("");
+  const [csElem, setCsElem] = useState<ElementId>("fogo");
+  const [csGd, setCsGd] = useState<15 | 20 | 25 | 30>(15);
+  const [csCost, setCsCost] = useState("2 MN");
+  const [csDesc, setCsDesc] = useState("");
+
+  // Custom Item state
+  const [ciName, setCiName] = useState("");
+  const [ciQty, setCiQty] = useState("1");
+  const [ciSlots, setCiSlots] = useState("1");
+  const [ciNotes, setCiNotes] = useState("");
+
+  // Custom Ability state
+  const [caName, setCaName] = useState("");
+  const [caDesc, setCaDesc] = useState("");
+
+  // Reset all state cleanly whenever modal opens or switches kind
+  useEffect(() => {
+    if (!kind) return;
+    setTab("catalog");
+    setSearch("");
+    setElementFilter("all");
+    setGdFilter("all");
+    setItemCatFilter("all");
+    setAddedCounts({});
+    setCwName("");
+    setCwTest("Violência");
+    setCwDmg("1d8 corte");
+    setCwCrit("2x");
+    setCwSlots("2");
+    setCwNotes("");
+    setCsName("");
+    setCsElem("fogo");
+    setCsGd(15);
+    setCsCost("2 MN");
+    setCsDesc("");
+    setCiName("");
+    setCiQty("1");
+    setCiSlots("1");
+    setCiNotes("");
+    setCaName("");
+    setCaDesc("");
+  }, [kind]);
+
+  const q = normalizeSearchText(search);
+
+  const filteredWeapons = useMemo(
+    () =>
+      WEAPON_CATALOG.filter(
+        (w) =>
+          !q ||
+          normalizeSearchText(w.name).includes(q) ||
+          normalizeSearchText(w.category).includes(q) ||
+          normalizeSearchText(w.attackTest).includes(q) ||
+          normalizeSearchText(w.damage).includes(q),
+      ),
+    [q],
+  );
+
+  const filteredSpells = useMemo(
+    () =>
+      SPELL_CATALOG.filter((s) => {
+        if (elementFilter !== "all" && s.element !== elementFilter) return false;
+        if (gdFilter !== "all" && s.gd !== gdFilter) return false;
+        if (
+          q &&
+          !normalizeSearchText(s.name).includes(q) &&
+          !normalizeSearchText(s.description).includes(q) &&
+          !normalizeSearchText(ELEMENT_INFO[s.element].name).includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [elementFilter, gdFilter, q],
+  );
+
+  const filteredItems = useMemo(
+    () =>
+      ITEM_CATALOG.filter((item) => {
+        if (itemCatFilter !== "all" && item.category !== itemCatFilter) return false;
+        if (
+          q &&
+          !normalizeSearchText(item.name).includes(q) &&
+          !normalizeSearchText(item.notes ?? "").includes(q) &&
+          !normalizeSearchText(item.category).includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [itemCatFilter, q],
+  );
+
+  const filteredAbilities = useMemo(
+    () =>
+      ARCHETYPE_ABILITIES_CATALOG.filter((ab) => {
+        if (
+          q &&
+          !normalizeSearchText(ab.name).includes(q) &&
+          !normalizeSearchText(ab.description).includes(q) &&
+          !normalizeSearchText(ab.archetype).includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }).sort((a, b) => (a.archetype === archetypeId ? -1 : b.archetype === archetypeId ? 1 : 0)),
+    [q, archetypeId],
+  );
+
+  if (!kind) return null;
+
+  const markAdded = (key: string) => {
+    setAddedCounts((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
+  };
+
+  const titles: Record<PickerKind, string> = {
+    weapon: "Adicionar Arma (Catálogo v.1.4 ou Personalizada)",
+    spell: "Adicionar Feitiço (Septarquia, Indizível & Ruptura)",
+    item: "Adicionar Item / Equipamento ao Inventário",
+    ability: "Adicionar Habilidade de Arquétipo ou Personalizada",
+  };
+
+  const handleSubmitCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (kind === "weapon" && cwName.trim()) {
+      onAddWeapon({
+        id: makeUuid(),
+        name: cwName.trim(),
+        category: "Personalizada",
+        attackTest: cwTest.trim() || "Violência",
+        damage: cwDmg.trim() || "1d6",
+        crit: cwCrit.trim() || "2x",
+        slots: Math.max(0, Number(cwSlots) || 0),
+        notes: cwNotes.trim(),
+      });
+      onClose();
+    } else if (kind === "spell" && csName.trim()) {
+      onAddSpell({
+        id: makeUuid(),
+        name: csName.trim(),
+        element: csElem,
+        gd: csGd,
+        costMn: csCost.trim() || "2 MN",
+        description: csDesc.trim() || "Feitiço personalizado.",
+        custom: true,
+      });
+      onClose();
+    } else if (kind === "item" && ciName.trim()) {
+      onAddItem({
+        id: makeUuid(),
+        name: ciName.trim(),
+        category: "Personalizado",
+        quantity: Math.max(1, Number(ciQty) || 1),
+        slotsEach: Math.max(0, Number(ciSlots) || 0),
+        notes: ciNotes.trim(),
+      });
+      onClose();
+    } else if (kind === "ability" && caName.trim()) {
+      onAddAbility({
+        id: makeUuid(),
+        name: caName.trim(),
+        source: "Personalizada",
+        description: caDesc.trim() || "Habilidade personalizada.",
+      });
+      onClose();
+    }
+  };
+
+  const renderAddBtn = (key: string, onClick: () => void) => {
+    const count = addedCounts[key] ?? 0;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onClick();
+          markAdded(key);
+        }}
+        className="rpg-btn-primary flex shrink-0 items-center gap-1 !px-2.5 !py-1.5 text-xs"
+      >
+        {count > 0 ? (
+          <>
+            <Check size={13} />
+            <span>+{count}</span>
+          </>
+        ) : (
+          <Plus size={14} />
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+      <div className="rpg-card flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden">
+        {/* Header */}
+        <div
+          className="flex items-center justify-between border-b px-5 py-4"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <h2 className="font-display text-lg font-bold" style={{ color: "var(--accent)" }}>
+            {titles[kind]}
+          </h2>
+          <button type="button" onClick={onClose} className="rpg-btn-secondary !p-1.5">
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Sub-tabs */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setTab("catalog")}
+              className={
+                tab === "catalog" ? "rpg-btn-primary text-xs" : "rpg-btn-secondary text-xs"
+              }
+            >
+              Catálogo Oficial v.1.4
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("custom")}
+              className={tab === "custom" ? "rpg-btn-primary text-xs" : "rpg-btn-secondary text-xs"}
+            >
+              Criar Personalizado
+            </button>
+          </div>
+
+          {tab === "catalog" && (
+            <div className="relative flex-1 max-w-xs">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                style={{ color: "var(--text-muted)" }}
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar no livro (sem acentos ok)..."
+                className="rpg-input w-full !py-1.5 pl-9 text-sm"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5">
+          {tab === "catalog" ? (
+            <div className="space-y-3">
+              {kind === "spell" && (
+                <div className="flex flex-wrap items-center gap-2 pb-1">
+                  <select
+                    value={elementFilter}
+                    onChange={(e) => setElementFilter(e.target.value as ElementId | "all")}
+                    className="rpg-input !py-1.5 text-xs"
+                  >
+                    <option value="all">Todos os Elementos (160)</option>
+                    {(Object.keys(ELEMENT_INFO) as ElementId[]).map((el) => (
+                      <option key={el} value={el}>
+                        {ELEMENT_INFO[el].name} ({ELEMENT_INFO[el].group})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={gdFilter}
+                    onChange={(e) =>
+                      setGdFilter(e.target.value === "all" ? "all" : Number(e.target.value))
+                    }
+                    className="rpg-input !py-1.5 text-xs"
+                  >
+                    <option value="all">Todos os GDs</option>
+                    <option value="15">GD 15</option>
+                    <option value="20">GD 20</option>
+                    <option value="25">GD 25</option>
+                    <option value="30">GD 30</option>
+                  </select>
+                  <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    {filteredSpells.length} feitiços encontrados
+                  </span>
+                </div>
+              )}
+
+              {kind === "item" && (
+                <div className="flex flex-wrap gap-1.5 pb-1">
+                  {["all", "Item", "Armadura", "Escudo", "Munição", "Artefato"].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setItemCatFilter(cat)}
+                      className="rounded px-2.5 py-1 text-xs font-semibold transition"
+                      style={{
+                        backgroundColor:
+                          itemCatFilter === cat ? "var(--accent-soft)" : "var(--bg-input)",
+                        color: itemCatFilter === cat ? "var(--accent)" : "var(--text-secondary)",
+                        border: "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      {cat === "all" ? "Todos" : cat}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* WEAPONS */}
+              {kind === "weapon" && (
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {filteredWeapons.map((w) => (
+                    <div
+                      key={w.name}
+                      className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-sm font-bold">{w.name}</span>
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px]"
+                            style={{
+                              backgroundColor: "var(--accent-soft)",
+                              color: "var(--accent)",
+                            }}
+                          >
+                            {w.category}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                          {w.attackTest} • <strong>{w.damage}</strong> • Crít {w.crit} • {w.slots}{" "}
+                          esp.
+                        </p>
+                      </div>
+                      {renderAddBtn(`w-${w.name}`, () => onAddWeapon({ ...w, id: makeUuid() }))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* SPELLS */}
+              {kind === "spell" && (
+                <div className="space-y-2">
+                  {filteredSpells.map((s) => {
+                    const el = ELEMENT_INFO[s.element];
+                    const key = `s-${s.element}-${s.name}`;
+                    return (
+                      <div
+                        key={key}
+                        className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <img
+                            src={el.icon}
+                            alt={el.name}
+                            className="mt-0.5 h-7 w-7 shrink-0 object-contain"
+                          />
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display text-sm font-bold">{s.name}</span>
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{
+                                  backgroundColor: "var(--accent-soft)",
+                                  color: "var(--accent)",
+                                }}
+                              >
+                                {el.name} • GD {s.gd}
+                              </span>
+                              {s.costMn && (
+                                <span className="text-[11px]" style={{ color: "var(--mn-color)" }}>
+                                  {s.costMn}
+                                </span>
+                              )}
+                            </div>
+                            <p
+                              className="mt-0.5 text-xs"
+                              style={{ color: "var(--text-secondary)" }}
+                            >
+                              {s.description}
+                            </p>
+                          </div>
+                        </div>
+                        {renderAddBtn(key, () => onAddSpell({ ...s, id: makeUuid() }))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* ITEMS */}
+              {kind === "item" && (
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {filteredItems.map((item) => (
+                    <div
+                      key={item.name}
+                      className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-sm font-bold">{item.name}</span>
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px]"
+                            style={{
+                              backgroundColor: "var(--accent-soft)",
+                              color: "var(--accent)",
+                            }}
+                          >
+                            {item.category} • {item.slotsEach} esp.
+                          </span>
+                        </div>
+                        {item.notes && (
+                          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                            {item.notes}
+                          </p>
+                        )}
+                      </div>
+                      {renderAddBtn(`i-${item.name}`, () =>
+                        onAddItem({ ...item, id: makeUuid(), quantity: 1 }),
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* ABILITIES */}
+              {kind === "ability" && (
+                <div className="space-y-2">
+                  {filteredAbilities.map((ab) => {
+                    const key = `a-${ab.archetype}-${ab.name}`;
+                    return (
+                      <div
+                        key={key}
+                        className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-display text-sm font-bold">{ab.name}</span>
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px] uppercase"
+                              style={{
+                                backgroundColor:
+                                  ab.archetype === archetypeId
+                                    ? "var(--accent-soft)"
+                                    : "var(--bg-input)",
+                                color:
+                                  ab.archetype === archetypeId
+                                    ? "var(--accent)"
+                                    : "var(--text-muted)",
+                              }}
+                            >
+                              {ab.archetype}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                            {ab.description}
+                          </p>
+                        </div>
+                        {renderAddBtn(key, () =>
+                          onAddAbility({
+                            id: makeUuid(),
+                            name: ab.name,
+                            source: "Arquétipo",
+                            description: ab.description,
+                          }),
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleSubmitCustom} className="space-y-4">
+              {kind === "weapon" && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Nome da Arma
+                      </label>
+                      <input
+                        value={cwName}
+                        onChange={(e) => setCwName(e.target.value)}
+                        required
+                        placeholder="Ex: Lâmina Solar"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Teste de Ataque
+                      </label>
+                      <input
+                        value={cwTest}
+                        onChange={(e) => setCwTest(e.target.value)}
+                        placeholder="Violência / Mira / Feitiço"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">Dano</label>
+                      <input
+                        value={cwDmg}
+                        onChange={(e) => setCwDmg(e.target.value)}
+                        placeholder="2d8 corte"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="font-gothic mb-1 block text-xs uppercase">Crítico</label>
+                        <input
+                          value={cwCrit}
+                          onChange={(e) => setCwCrit(e.target.value)}
+                          placeholder="3x"
+                          className="rpg-input w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-gothic mb-1 block text-xs uppercase">Espaços</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={cwSlots}
+                          onChange={(e) => setCwSlots(e.target.value)}
+                          className="rpg-input w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="font-gothic mb-1 block text-xs uppercase">Observações</label>
+                    <input
+                      value={cwNotes}
+                      onChange={(e) => setCwNotes(e.target.value)}
+                      placeholder="Efeito especial da arma..."
+                      className="rpg-input w-full"
+                    />
+                  </div>
+                </>
+              )}
+
+              {kind === "spell" && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Nome do Feitiço
+                      </label>
+                      <input
+                        value={csName}
+                        onChange={(e) => setCsName(e.target.value)}
+                        required
+                        placeholder="Ex: Lâmina da Aurora"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">Elemento</label>
+                      <select
+                        value={csElem}
+                        onChange={(e) => setCsElem(e.target.value as ElementId)}
+                        className="rpg-input w-full"
+                      >
+                        {(Object.keys(ELEMENT_INFO) as ElementId[]).map((el) => (
+                          <option key={el} value={el}>
+                            {ELEMENT_INFO[el].name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Grau de Dificuldade (GD)
+                      </label>
+                      <select
+                        value={csGd}
+                        onChange={(e) => setCsGd(Number(e.target.value) as 15 | 20 | 25 | 30)}
+                        className="rpg-input w-full"
+                      >
+                        <option value={15}>GD 15</option>
+                        <option value={20}>GD 20</option>
+                        <option value={25}>GD 25</option>
+                        <option value={30}>GD 30</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Custo de MN
+                      </label>
+                      <input
+                        value={csCost}
+                        onChange={(e) => setCsCost(e.target.value)}
+                        placeholder="4 MN"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="font-gothic mb-1 block text-xs uppercase">
+                      Descrição / Efeito
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={csDesc}
+                      onChange={(e) => setCsDesc(e.target.value)}
+                      placeholder="Descreva dano, alcance e efeitos..."
+                      className="rpg-input w-full"
+                    />
+                  </div>
+                </>
+              )}
+
+              {kind === "item" && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-1">
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Nome do Item
+                      </label>
+                      <input
+                        value={ciName}
+                        onChange={(e) => setCiName(e.target.value)}
+                        required
+                        placeholder="Ex: Mapa Antigo"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">Quantidade</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={ciQty}
+                        onChange={(e) => setCiQty(e.target.value)}
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Espaços (unidade)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.5}
+                        value={ciSlots}
+                        onChange={(e) => setCiSlots(e.target.value)}
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="font-gothic mb-1 block text-xs uppercase">
+                      Descrição / Notas
+                    </label>
+                    <input
+                      value={ciNotes}
+                      onChange={(e) => setCiNotes(e.target.value)}
+                      placeholder="Detalhes do item..."
+                      className="rpg-input w-full"
+                    />
+                  </div>
+                </>
+              )}
+
+              {kind === "ability" && (
+                <>
+                  <div>
+                    <label className="font-gothic mb-1 block text-xs uppercase">
+                      Nome da Habilidade
+                    </label>
+                    <input
+                      value={caName}
+                      onChange={(e) => setCaName(e.target.value)}
+                      required
+                      placeholder="Ex: Bênção da Guilda"
+                      className="rpg-input w-full"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-gothic mb-1 block text-xs uppercase">Descrição</label>
+                    <textarea
+                      rows={3}
+                      value={caDesc}
+                      onChange={(e) => setCaDesc(e.target.value)}
+                      placeholder="Efeito mecânico..."
+                      className="rpg-input w-full"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={onClose} className="rpg-btn-secondary text-sm">
+                  Cancelar
+                </button>
+                <button type="submit" className="rpg-btn-primary flex items-center gap-1.5 text-sm">
+                  <Sparkles size={14} />
+                  Adicionar à Ficha
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Footer with quick Done button */}
+        <div
+          className="flex items-center justify-between border-t px-5 py-2.5 text-xs"
+          style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}
+        >
+          <span>Clique em + para adicionar quantos itens quiser e feche quando terminar.</span>
+          <button type="button" onClick={onClose} className="rpg-btn-secondary !py-1 text-xs">
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
