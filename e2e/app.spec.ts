@@ -64,7 +64,7 @@ test.describe("Fichas Asas de Anjo E2E", () => {
 
     // 5. Mapa Vetorial de Evermere
     await page.getByRole("button", { name: /Mapa de Evermere/i }).click();
-    await expect(page.getByRole("heading", { name: /Mapa-Múndi Vetorial/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Mapa de Evermere/i })).toBeVisible();
     await page.getByRole("button", { name: /Hereforge \(Terranovus\)/i }).click();
     await expect(page.getByText(/Códice de Evermere/i)).toBeVisible();
 

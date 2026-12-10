@@ -172,7 +172,7 @@ export function CatalogPickerModal({
   };
 
   const titles: Record<PickerKind, string> = {
-    weapon: "Adicionar Arma (Catálogo v.1.4 ou Personalizada)",
+    weapon: "Adicionar Arma",
     spell: "Adicionar Feitiço (Septarquia, Indizível & Ruptura)",
     item: "Adicionar Item / Equipamento ao Inventário",
     ability: "Adicionar Habilidade de Arquétipo ou Personalizada",
@@ -276,7 +276,7 @@ export function CatalogPickerModal({
                 tab === "catalog" ? "rpg-btn-primary text-xs" : "rpg-btn-secondary text-xs"
               }
             >
-              Catálogo Oficial v.1.4
+              Catálogo Oficial
             </button>
             <button
               type="button"

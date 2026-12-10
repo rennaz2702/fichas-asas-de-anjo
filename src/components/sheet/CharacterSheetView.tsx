@@ -1046,7 +1046,7 @@ export function CharacterSheetView({
               style={{ backgroundColor: "var(--bg-input)" }}
             >
               <span className="font-gothic font-bold" style={{ color: "var(--accent)" }}>
-                Fusão de Dados (v.1.4):
+                Fusão de Dados:
               </span>{" "}
               {DICE_MERGE_REFERENCE.map((r) => `Nv.${r.level}: ${r.rule}`).join("  |  ")}
             </div>

@@ -262,7 +262,7 @@ export function HomeDashboard({
             <div>
               <h2 className="font-display text-base font-bold">Entrar em Mesa por Código</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Recebeu um código do Mestre (ex: ASAS-4F9A)? Vincule sua ficha na hora.
+                Recebeu um código do Mestre (ex: ANJO-4F9A)? Vincule sua ficha na hora.
               </p>
             </div>
           </div>
@@ -303,10 +303,10 @@ export function HomeDashboard({
               type="text"
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-              placeholder="ASAS-XXXX"
+              placeholder="ANJO-XXXX"
               className="rpg-input sm:w-44 font-mono text-sm uppercase"
             />
-            {characters.length > 0 && (
+            {characters.length > 0 ? (
               <select
                 value={joinCharId || characters[0]?.id || ""}
                 onChange={(e) => setJoinCharId(e.target.value)}
@@ -318,6 +318,10 @@ export function HomeDashboard({
                   </option>
                 ))}
               </select>
+            ) : (
+              <span className="flex-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                Crie uma ficha primeiro para poder entrar em uma mesa por código.
+              </span>
             )}
             <button
               type="submit"
@@ -355,8 +359,7 @@ export function HomeDashboard({
             <Sparkles size={34} className="mb-3" style={{ color: "var(--accent)" }} />
             <h3 className="font-display text-lg font-bold">Nenhuma ficha criada ainda</h3>
             <p className="mt-1 max-w-md text-sm" style={{ color: "var(--text-secondary)" }}>
-              Monte seu primeiro personagem seguindo o passo a passo oficial de Raça, Matriz,
-              Classe, Subclasse e Atributos do livro Asas de Anjo v.1.4.
+              Monte seu primeiro personagem escolhendo Raça, Matriz, Classe, Subclasse e Atributos.
             </p>
             <button
               type="button"

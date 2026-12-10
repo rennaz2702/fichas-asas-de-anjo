@@ -213,7 +213,7 @@ export function CharacterWizard({
               className="font-gothic text-xs uppercase tracking-widest"
               style={{ color: "var(--accent)" }}
             >
-              Criação de Personagem • Asas de Anjo v.1.4
+              Criação de Personagem
             </p>
             <h1 className="font-display text-2xl font-bold">Forjar Nova Ficha</h1>
           </div>
