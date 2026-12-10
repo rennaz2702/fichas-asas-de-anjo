@@ -39,6 +39,8 @@ android {
             }
         }
         getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
             optimization {
                enable = true
             }
