@@ -47,7 +47,7 @@ export function MotionModalBackdrop({
       onClick={(e) => {
         if (e.target === e.currentTarget) onBackdropClick?.();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 backdrop-blur-xs sm:p-4"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.97, y: 10 }}

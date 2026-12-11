@@ -297,16 +297,23 @@ export default function App() {
 
   const pendingCount = incomingInvites.filter((i) => i.status === "pending").length;
 
-  const navItems: { id: AppTab; label: string; icon: React.ElementType; badge?: number }[] = [
+  const navItems: {
+    id: AppTab;
+    label: string;
+    mobileLabel: string;
+    icon: React.ElementType;
+    badge?: number;
+  }[] = [
     {
       id: "home",
       label: "Página Inicial",
+      mobileLabel: "Início",
       icon: Home,
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
-    { id: "sheet", label: "Fichas", icon: ScrollText },
-    { id: "gm", label: "Mestre da Sessão", icon: Crown },
-    { id: "map", label: "Mapa de Evermere", icon: MapIcon },
+    { id: "sheet", label: "Fichas", mobileLabel: "Fichas", icon: ScrollText },
+    { id: "gm", label: "Mestre da Sessão", mobileLabel: "Mestre", icon: Crown },
+    { id: "map", label: "Mapa de Evermere", mobileLabel: "Mapa", icon: MapIcon },
   ];
 
   const fallbackForTab =
@@ -328,29 +335,30 @@ export default function App() {
         style={{
           backgroundColor: theme === "dark" ? "rgba(10, 9, 13, 0.92)" : "rgba(234, 215, 178, 0.92)",
           borderColor: "var(--border-subtle)",
+          paddingTop: "env(safe-area-inset-top)",
         }}
       >
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 lg:flex-nowrap">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-4">
           {/* Brand */}
           <button
             type="button"
             onClick={() => setActiveTab("home")}
-            className="flex shrink-0 items-center gap-2 text-left"
+            className="flex min-w-0 shrink items-center gap-2 text-left"
           >
             <img
               src="./assets/logo-wings.png"
               alt="Fichas Asas de Anjo"
-              className="h-8 w-8 object-contain"
+              className="h-7 w-7 shrink-0 object-contain sm:h-8 sm:w-8"
             />
-            <div>
+            <div className="min-w-0">
               <div
-                className="font-display text-sm font-bold leading-none sm:text-base"
+                className="font-display truncate text-xs font-bold leading-none sm:text-base"
                 style={{ color: "var(--accent)" }}
               >
                 FICHAS ASAS DE ANJO
               </div>
               <div
-                className="font-gothic text-[10px] uppercase tracking-widest"
+                className="font-gothic text-[9px] uppercase tracking-widest sm:text-[10px]"
                 style={{ color: "var(--text-muted)" }}
               >
                 Evermere
@@ -358,8 +366,8 @@ export default function App() {
             </div>
           </button>
 
-          {/* 4 Main Tabs with layoutId Motion Indicator */}
-          <nav className="flex flex-wrap items-center gap-1">
+          {/* 4 Main Tabs (Desktop) with layoutId Motion Indicator */}
+          <nav className="hidden items-center gap-1 md:flex">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -502,7 +510,7 @@ export default function App() {
       )}
 
       {/* Main Content with Lazy Loading + Skeletons + Smooth Non-Blocking Transition */}
-      <main className="flex-1 px-4 py-6">
+      <main className="flex-1 px-3 py-4 pb-24 sm:px-4 md:py-6 md:pb-6">
         {loading ? (
           <DashboardSkeleton />
         ) : (
@@ -579,6 +587,51 @@ export default function App() {
           </Suspense>
         )}
       </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navegação principal"
+        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t backdrop-blur-md md:hidden"
+        style={{
+          backgroundColor: theme === "dark" ? "rgba(10, 9, 13, 0.96)" : "rgba(234, 215, 178, 0.96)",
+          borderColor: "var(--border-subtle)",
+          paddingBottom: "env(safe-area-inset-bottom)",
+        }}
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              onClick={() => {
+                if (activeTab === "sheet" && item.id !== "sheet") {
+                  void flushAllPendingSaves();
+                }
+                setActiveTab(item.id);
+              }}
+              className="relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition-colors"
+              style={{
+                color: active ? "var(--accent)" : "var(--text-secondary)",
+                backgroundColor: active ? "var(--accent-soft)" : "transparent",
+              }}
+            >
+              <Icon size={16} />
+              <span className="font-display truncate">{item.mobileLabel}</span>
+              {item.badge !== undefined && (
+                <span
+                  className="absolute right-3 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold"
+                  style={{ backgroundColor: "var(--danger)", color: "#fff" }}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       <Suspense fallback={null}>
         <CloudConfigModal
