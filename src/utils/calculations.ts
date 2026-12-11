@@ -1,9 +1,18 @@
-import { ARCHETYPES, CLASSES, MATRICES, RACES, SKILLS } from "../data/rules";
+import {
+  ARCHETYPES,
+  CLASSES,
+  DRAGORIANO_WING_COLORS,
+  ELEMENT_INFO,
+  MATRICES,
+  RACES,
+  SKILLS,
+} from "../data/rules";
 import type {
   AbilityEntry,
   ArchetypeId,
   AttributeKey,
   CharacterSheet,
+  ElementId,
   SkillId,
 } from "../types/rpg";
 
@@ -347,6 +356,169 @@ export function applyEcoInerteMana(sheet: CharacterSheet): CharacterSheet {
   return sheet;
 }
 
+export interface SheetElementDisplay {
+  label: string;
+  color: string;
+  elementId: ElementId | null;
+  isInnate: boolean;
+  isMetallicOrNeutral: boolean;
+  tooltip?: string;
+}
+
+const FIXED_RACIAL_ELEMENTS: Record<string, ElementId> = {
+  thalmo: "agua",
+  sombriano: "fogo",
+  fadineo: "natureza",
+  silfiano: "vento",
+};
+
+const DRAGORIANO_WING_ELEMENT_MAP: Record<
+  string,
+  { label: string; color: string; elementId: ElementId | null; isMetallicOrNeutral: boolean }
+> = {
+  "Azul Escuro (Água)": {
+    label: "Água",
+    color: ELEMENT_INFO.agua.color,
+    elementId: "agua",
+    isMetallicOrNeutral: false,
+  },
+  "Vermelho (Fogo)": {
+    label: "Fogo",
+    color: ELEMENT_INFO.fogo.color,
+    elementId: "fogo",
+    isMetallicOrNeutral: false,
+  },
+  "Branco (Gelo)": {
+    label: "Gelo",
+    color: ELEMENT_INFO.gelo.color,
+    elementId: "gelo",
+    isMetallicOrNeutral: false,
+  },
+  "Ciano / Roxo (Raio)": {
+    label: "Raio",
+    color: ELEMENT_INFO.raio.color,
+    elementId: "raio",
+    isMetallicOrNeutral: false,
+  },
+  "Marrom / Verde (Natureza)": {
+    label: "Natureza",
+    color: ELEMENT_INFO.natureza.color,
+    elementId: "natureza",
+    isMetallicOrNeutral: false,
+  },
+  "Cinza (Vento)": {
+    label: "Vento",
+    color: ELEMENT_INFO.vento.color,
+    elementId: "vento",
+    isMetallicOrNeutral: false,
+  },
+  "Cobre / Latão (Ácido)": {
+    label: "Ácido",
+    color: "#b45309",
+    elementId: null,
+    isMetallicOrNeutral: true,
+  },
+  "Dourado (Magma)": {
+    label: "Magma",
+    color: "#d97706",
+    elementId: null,
+    isMetallicOrNeutral: true,
+  },
+  "Prateado (Prata Fervente)": {
+    label: "Prata Fervente",
+    color: "#94a3b8",
+    elementId: null,
+    isMetallicOrNeutral: true,
+  },
+  "Esmeralda (Veneno)": {
+    label: "Veneno",
+    color: "#10b981",
+    elementId: null,
+    isMetallicOrNeutral: true,
+  },
+  "Ametista (Plasma)": {
+    label: "Plasma",
+    color: "#c084fc",
+    elementId: null,
+    isMetallicOrNeutral: true,
+  },
+};
+
+export function getInnateRacialElement(
+  raceId: string,
+  wingColor?: string,
+): SheetElementDisplay | null {
+  const fixedId = FIXED_RACIAL_ELEMENTS[raceId];
+  if (fixedId) {
+    const info = ELEMENT_INFO[fixedId];
+    return {
+      label: info.name,
+      color: info.color,
+      elementId: fixedId,
+      isInnate: true,
+      isMetallicOrNeutral: false,
+    };
+  }
+  if (raceId === "dragoriano") {
+    const resolvedWing =
+      wingColor && DRAGORIANO_WING_ELEMENT_MAP[wingColor] ? wingColor : DRAGORIANO_WING_COLORS[0];
+    const mapped = DRAGORIANO_WING_ELEMENT_MAP[resolvedWing];
+    return {
+      label: mapped.label,
+      color: mapped.color,
+      elementId: mapped.elementId,
+      isInnate: true,
+      isMetallicOrNeutral: mapped.isMetallicOrNeutral,
+      tooltip:
+        "Dragoriano: elemento definido pela cor das asas (sem vantagem ou desvantagem contra elementos da Septarquia).",
+    };
+  }
+  return null;
+}
+
+export function resolveSheetElementDisplay(sheet: CharacterSheet): SheetElementDisplay | null {
+  if (sheet.level >= 50 && (sheet.element === "indizivel" || sheet.element === "ruptura")) {
+    const info = ELEMENT_INFO[sheet.element];
+    return {
+      label: sheet.element === "ruptura" ? "Eco Inerte (Ruptura Absoluta)" : info.name,
+      color: info.color,
+      elementId: sheet.element,
+      isInnate: false,
+      isMetallicOrNeutral: false,
+    };
+  }
+  const innate = getInnateRacialElement(sheet.raceId, sheet.bio?.wingColor);
+  if (innate) {
+    if (
+      sheet.raceId !== "dragoriano" &&
+      sheet.level >= 50 &&
+      sheet.element &&
+      ELEMENT_INFO[sheet.element]
+    ) {
+      const info = ELEMENT_INFO[sheet.element];
+      return {
+        label: info.name,
+        color: info.color,
+        elementId: sheet.element,
+        isInnate: true,
+        isMetallicOrNeutral: false,
+      };
+    }
+    return innate;
+  }
+  if (sheet.level >= 50 && sheet.element && ELEMENT_INFO[sheet.element]) {
+    const info = ELEMENT_INFO[sheet.element];
+    return {
+      label: info.name,
+      color: info.color,
+      elementId: sheet.element,
+      isInnate: false,
+      isMetallicOrNeutral: false,
+    };
+  }
+  return null;
+}
+
 export interface ComputedSkillRow {
   id: SkillId;
   name: string;
@@ -450,6 +622,8 @@ export function createNewCharacterSheet(params: {
   const cls = getClassById(params.classId);
   const sub = getSubclassById(params.classId, params.subclassId);
   const arch = getArchetypeById(cls.archetype);
+  const resolvedWingColor = race.hasWingColor ? params.wingColor || DRAGORIANO_WING_COLORS[0] : "";
+  const innateElement = getInnateRacialElement(race.id, resolvedWingColor);
 
   return {
     id: params.id,
@@ -457,6 +631,7 @@ export function createNewCharacterSheet(params: {
     ownerNickname: params.ownerNickname,
     name: params.name.trim() || "Aventureiro sem Nome",
     level: 1,
+    element: innateElement?.elementId ?? null,
     raceId: race.id,
     matrixId: params.matrixId,
     archetypeId: arch.id,
@@ -483,7 +658,7 @@ export function createNewCharacterSheet(params: {
       adventurerRank: "Grau D",
       birthMonth: "Aquael (Água)",
       birthDay: 1,
-      wingColor: race.hasWingColor ? (params.wingColor ?? "") : "",
+      wingColor: resolvedWingColor,
       appearance: "",
       personality: "",
       past: "",

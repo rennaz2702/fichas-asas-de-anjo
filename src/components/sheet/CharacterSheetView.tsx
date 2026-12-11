@@ -57,9 +57,11 @@ import {
   getClassById,
   getDefaultCritThreshold,
   getEffectiveMaxHpMn,
+  getInnateRacialElement,
   getMatrixById,
   getRaceById,
   getSubclassById,
+  resolveSheetElementDisplay,
   syncComputedVitals,
 } from "../../utils/calculations";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
@@ -192,6 +194,8 @@ export function CharacterSheetView({
   const cls = getClassById(sheet.classId);
   const sub = getSubclassById(sheet.classId, sheet.subclassId);
   const arch = getArchetypeById(sheet.archetypeId);
+  const innateElement = getInnateRacialElement(sheet.raceId, sheet.bio.wingColor);
+  const elementDisplay = resolveSheetElementDisplay(sheet);
 
   const autoMax = useMemo(
     () => computeAutoMaxHpMn(sheet.archetypeId, sheet.level, sheet.attributes),
@@ -289,12 +293,21 @@ export function CharacterSheetView({
 
   const handleChangeRace = (newRaceId: string) => {
     const nextRace = getRaceById(newRaceId);
+    const nextWingColor = nextRace.hasWingColor
+      ? sheet.bio.wingColor || DRAGORIANO_WING_COLORS[0]
+      : "";
+    const nextInnate = getInnateRacialElement(nextRace.id, nextWingColor);
     updateSheet({
       raceId: nextRace.id,
+      element: nextInnate
+        ? nextInnate.elementId
+        : sheet.level >= 50
+          ? (sheet.element ?? null)
+          : null,
       abilities: syncAbilitiesOnIdentityChange(nextRace.id, sheet.classId, sheet.subclassId),
       bio: {
         ...sheet.bio,
-        wingColor: nextRace.hasWingColor ? sheet.bio.wingColor || DRAGORIANO_WING_COLORS[0] : "",
+        wingColor: nextWingColor,
       },
     });
   };
@@ -376,23 +389,24 @@ export function CharacterSheetView({
               >
                 Nível {sheet.level} • {arch.name}
               </span>
-              {sheet.level >= 50 && sheet.element && ELEMENT_INFO[sheet.element] && (
+              {elementDisplay && (
                 <span
+                  title={elementDisplay.tooltip}
                   className="font-gothic inline-flex items-center gap-1.5 rounded border px-2.5 py-0.5 text-xs font-bold"
                   style={{
-                    borderColor: ELEMENT_INFO[sheet.element].color,
+                    borderColor: elementDisplay.color,
                     color: "var(--text-primary)",
                     backgroundColor: "var(--bg-surface)",
                   }}
                 >
                   <span
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: ELEMENT_INFO[sheet.element].color }}
+                    style={{ backgroundColor: elementDisplay.color }}
                     aria-hidden="true"
                   />
-                  {sheet.element === "ruptura"
-                    ? "Eco Inerte (Ruptura Absoluta)"
-                    : `Elemento: ${ELEMENT_INFO[sheet.element].name}`}
+                  {elementDisplay.label === "Eco Inerte (Ruptura Absoluta)"
+                    ? elementDisplay.label
+                    : `Elemento: ${elementDisplay.label}`}
                 </span>
               )}
               {allCharacters.length > 1 && !editMode && (
@@ -425,7 +439,7 @@ export function CharacterSheetView({
             {editMode ? (
               <div
                 className={
-                  sheet.level >= 50
+                  sheet.level >= 50 || innateElement !== null
                     ? "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
                     : "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5"
                 }
@@ -533,53 +547,69 @@ export function CharacterSheetView({
                     ))}
                   </select>
                 </div>
-                {sheet.level >= 50 && (
+                {(sheet.level >= 50 || innateElement !== null) && (
                   <div>
                     <label
                       htmlFor="sheet-element-select"
                       className="block text-[10px] uppercase"
                       style={{ color: "var(--text-muted)" }}
                     >
-                      Elemento (Nível 50+)
+                      {sheet.level >= 50 ? "Elemento (Nível 50+)" : "Elemento (Inato da Raça)"}
                     </label>
-                    <select
-                      id="sheet-element-select"
-                      aria-label="Elemento"
-                      value={sheet.element ?? ""}
-                      onChange={(e) => {
-                        const nextElement = (e.target.value || null) as ElementId | null;
-                        if (
-                          sheet.element === "ruptura" &&
-                          nextElement !== "ruptura" &&
-                          sheet.mnMaxOverride === 1
-                        ) {
-                          updateSheet({
-                            element: nextElement,
-                            mnMaxOverride: null,
-                            mnMax: autoMax.mnMax,
-                            mnCurrent: autoMax.mnMax,
-                          });
-                        } else {
-                          updateSheet({ element: nextElement });
-                        }
-                      }}
-                      className="rpg-input w-full !py-1 text-xs"
-                    >
-                      <option value="">Não desperto</option>
-                      <optgroup label="Septarquia Elemental">
-                        <option value="agua">Água</option>
-                        <option value="fogo">Fogo</option>
-                        <option value="gelo">Gelo</option>
-                        <option value="metal">Metal</option>
-                        <option value="natureza">Natureza</option>
-                        <option value="raio">Raio</option>
-                        <option value="vento">Vento</option>
-                      </optgroup>
-                      <optgroup label="Proibido / Condição">
-                        <option value="indizivel">Indizível</option>
-                        <option value="ruptura">Eco Inerte (Ruptura Absoluta)</option>
-                      </optgroup>
-                    </select>
+                    {sheet.raceId === "dragoriano" && sheet.level < 50 ? (
+                      <input
+                        id="sheet-element-select"
+                        aria-label="Elemento"
+                        type="text"
+                        readOnly
+                        value={innateElement?.label ?? "Água"}
+                        title="Definido pela cor das asas do Dragoriano (sem vantagem/desvantagem c/ Septarquia)"
+                        className="rpg-input w-full !py-1 text-xs opacity-90"
+                      />
+                    ) : (
+                      <select
+                        id="sheet-element-select"
+                        aria-label="Elemento"
+                        disabled={sheet.level < 50 && innateElement !== null}
+                        value={sheet.element ?? innateElement?.elementId ?? ""}
+                        onChange={(e) => {
+                          const nextElement = (e.target.value || null) as ElementId | null;
+                          if (
+                            sheet.element === "ruptura" &&
+                            nextElement !== "ruptura" &&
+                            sheet.mnMaxOverride === 1
+                          ) {
+                            updateSheet({
+                              element: nextElement,
+                              mnMaxOverride: null,
+                              mnMax: autoMax.mnMax,
+                              mnCurrent: autoMax.mnMax,
+                            });
+                          } else {
+                            updateSheet({ element: nextElement });
+                          }
+                        }}
+                        className="rpg-input w-full !py-1 text-xs disabled:opacity-90"
+                      >
+                        {!innateElement && <option value="">Não desperto</option>}
+                        {sheet.raceId === "dragoriano" && innateElement?.isMetallicOrNeutral && (
+                          <option value="">{innateElement.label} (Cor da Asa)</option>
+                        )}
+                        <optgroup label="Septarquia Elemental">
+                          <option value="agua">Água</option>
+                          <option value="fogo">Fogo</option>
+                          <option value="gelo">Gelo</option>
+                          <option value="metal">Metal</option>
+                          <option value="natureza">Natureza</option>
+                          <option value="raio">Raio</option>
+                          <option value="vento">Vento</option>
+                        </optgroup>
+                        <optgroup label="Proibido / Condição">
+                          <option value="indizivel">Indizível</option>
+                          <option value="ruptura">Eco Inerte (Ruptura Absoluta)</option>
+                        </optgroup>
+                      </select>
+                    )}
                   </div>
                 )}
               </div>
@@ -2127,7 +2157,19 @@ export function CharacterSheetView({
               </label>
               <select
                 value={sheet.bio.wingColor || DRAGORIANO_WING_COLORS[0]}
-                onChange={(e) => updateSheet({ bio: { ...sheet.bio, wingColor: e.target.value } })}
+                onChange={(e) => {
+                  const nextWing = e.target.value;
+                  const nextDragElement = getInnateRacialElement("dragoriano", nextWing);
+                  const keepAwakenedProhibited =
+                    sheet.level >= 50 &&
+                    (sheet.element === "indizivel" || sheet.element === "ruptura");
+                  updateSheet({
+                    bio: { ...sheet.bio, wingColor: nextWing },
+                    ...(keepAwakenedProhibited
+                      ? {}
+                      : { element: nextDragElement?.elementId ?? null }),
+                  });
+                }}
                 className="rpg-input w-full text-sm"
               >
                 {DRAGORIANO_WING_COLORS.map((w) => (
@@ -2136,6 +2178,14 @@ export function CharacterSheetView({
                   </option>
                 ))}
               </select>
+              {innateElement && (
+                <p className="mt-1.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Elemento atual:{" "}
+                  <strong style={{ color: "var(--accent)" }}>{innateElement.label}</strong> —
+                  definido pela cor das asas (inclusive cores metálicas, sem vantagem ou desvantagem
+                  contra elementos da Septarquia).
+                </p>
+              )}
             </div>
           )}
 
