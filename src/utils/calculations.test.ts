@@ -42,6 +42,15 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     expect(WEAPON_CATALOG).toHaveLength(21);
     expect(ARCHETYPE_ABILITIES_CATALOG).toHaveLength(27);
     expect(SPELL_CATALOG).toHaveLength(160);
+    expect(SPELL_CATALOG.some((s) => s.name === "Lança de Maré" && s.element === "agua")).toBe(
+      true,
+    );
+    expect(
+      SPELL_CATALOG.some((s) => s.name === "Faísca Incandescente" && s.element === "fogo"),
+    ).toBe(true);
+    expect(
+      SPELL_CATALOG.some((s) => s.name === "Rasgo do Não-ser" && s.element === "indizivel"),
+    ).toBe(true);
     expect(ITEM_CATALOG.length).toBeGreaterThanOrEqual(50);
     expect(EVERMERE_CITIES.length).toBeGreaterThanOrEqual(28);
   });
