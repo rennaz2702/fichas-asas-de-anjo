@@ -242,4 +242,23 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
       "3 em INT",
     );
   });
+
+  it("builds official rulebook passive abilities for races, classes, and subclasses", () => {
+    const core = buildCoreAbilities("elfo", "guerreiro", "campeao");
+    expect(core.length).toBeGreaterThanOrEqual(3);
+    for (const ab of core) {
+      expect(ab.kind).toBe("Passiva");
+      expect(ab.description).not.toMatch(/^Subclasse .* de /i);
+      if (!ab.name.startsWith("Atributo Racial")) {
+        expect(ab.description.length).toBeGreaterThan(20);
+      }
+    }
+    expect(core.some((ab) => ab.source === "Raça" && ab.name === "Passiva Racial (Elfo)")).toBe(
+      true,
+    );
+    expect(core.some((ab) => ab.source === "Classe" && ab.name === "Indomável")).toBe(true);
+    expect(core.some((ab) => ab.source === "Subclasse" && ab.name === "Golpe Avassalador")).toBe(
+      true,
+    );
+  });
 });

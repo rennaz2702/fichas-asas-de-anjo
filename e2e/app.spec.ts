@@ -62,6 +62,10 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByText(/Explosão Arcana/i).first()).toBeVisible();
     await expect(page.getByText(/Ativa • 8 MN/i).first()).toBeVisible();
     await page.getByRole("button", { name: "Fechar" }).click();
+    await page.getByTitle("Editar habilidade").first().click();
+    await page.getByLabel("Descrição").fill("Passiva editada via E2E");
+    await page.getByRole("button", { name: "Salvar" }).last().click();
+    await expect(page.getByText("Passiva editada via E2E")).toBeVisible();
     await page.getByRole("button", { name: /Inventário/i }).click();
     await expect(page.getByText(/Moedas/i).first()).toBeVisible();
 

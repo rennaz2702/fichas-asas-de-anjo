@@ -34,6 +34,7 @@ import {
   RACES,
 } from "../../data/rules";
 import type {
+  AbilityEntry,
   AttributeKey,
   CharacterSheet,
   InventoryItem,
@@ -157,7 +158,17 @@ export function CharacterSheetView({
   const [pickerKind, setPickerKind] = useState<PickerKind | null>(null);
   const [editingWeaponId, setEditingWeaponId] = useState<string | null>(null);
   const [weaponDraft, setWeaponDraft] = useState<WeaponEntry | null>(null);
+  const [editingAbilityId, setEditingAbilityId] = useState<string | null>(null);
+  const [abilityDraft, setAbilityDraft] = useState<AbilityEntry | null>(null);
   const defaultCritThreshold = getDefaultCritThreshold(sheet.level);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset inline editors whenever switching character sheets
+  useEffect(() => {
+    setEditingWeaponId(null);
+    setWeaponDraft(null);
+    setEditingAbilityId(null);
+    setAbilityDraft(null);
+  }, [sheet.id]);
   const [skillFilter, setSkillFilter] = useState<AttributeKey | "ALL">("ALL");
   const [savedToast, setSavedToast] = useState(false);
 
@@ -230,6 +241,8 @@ export function CharacterSheetView({
     nextClassId: string,
     nextSubclassId: string,
   ) => {
+    setEditingAbilityId(null);
+    setAbilityDraft(null);
     const customAndArch = sheet.abilities.filter(
       (a) => a.source !== "Raça" && a.source !== "Classe" && a.source !== "Subclasse",
     );
@@ -1411,6 +1424,193 @@ export function CharacterSheetView({
             <div className="grid gap-2.5 md:grid-cols-2">
               {sheet.abilities.map((ab) => {
                 const mnCostNum = ab.costMn ? Number.parseInt(ab.costMn.replace(/\D/g, ""), 10) : 0;
+                const isEditingAb = editingAbilityId === ab.id && abilityDraft !== null;
+                if (isEditingAb && abilityDraft) {
+                  return (
+                    <div
+                      key={ab.id}
+                      className="rpg-card-elevated space-y-2.5 p-3"
+                      style={{ borderColor: "var(--accent)" }}
+                    >
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`ab-name-${ab.id}`}
+                            className="mb-1 block text-[10px] font-semibold uppercase"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            Nome da Habilidade
+                          </label>
+                          <input
+                            id={`ab-name-${ab.id}`}
+                            type="text"
+                            value={abilityDraft.name}
+                            onChange={(e) =>
+                              setAbilityDraft({ ...abilityDraft, name: e.target.value })
+                            }
+                            className="rpg-input w-full !py-1 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`ab-source-${ab.id}`}
+                            className="mb-1 block text-[10px] font-semibold uppercase"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            Origem
+                          </label>
+                          <select
+                            id={`ab-source-${ab.id}`}
+                            value={abilityDraft.source}
+                            onChange={(e) =>
+                              setAbilityDraft({
+                                ...abilityDraft,
+                                source: e.target.value as AbilityEntry["source"],
+                              })
+                            }
+                            className="rpg-input w-full !py-1 text-xs"
+                          >
+                            <option value="Raça">Raça</option>
+                            <option value="Classe">Classe</option>
+                            <option value="Subclasse">Subclasse</option>
+                            <option value="Arquétipo">Arquétipo</option>
+                            <option value="Personalizada">Personalizada</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`ab-kind-${ab.id}`}
+                            className="mb-1 block text-[10px] font-semibold uppercase"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            Tipo
+                          </label>
+                          <select
+                            id={`ab-kind-${ab.id}`}
+                            value={abilityDraft.kind ?? "Passiva"}
+                            onChange={(e) => {
+                              const nextKind = e.target.value as "Ativa" | "Passiva";
+                              setAbilityDraft({
+                                ...abilityDraft,
+                                kind: nextKind,
+                                costMn: nextKind === "Passiva" ? undefined : abilityDraft.costMn,
+                              });
+                            }}
+                            className="rpg-input w-full !py-1 text-xs"
+                          >
+                            <option value="Passiva">Passiva</option>
+                            <option value="Ativa">Ativa</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`ab-cost-${ab.id}`}
+                            className="mb-1 block text-[10px] font-semibold uppercase"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            Custo de MN
+                          </label>
+                          <input
+                            id={`ab-cost-${ab.id}`}
+                            type="text"
+                            disabled={(abilityDraft.kind ?? "Passiva") === "Passiva"}
+                            value={abilityDraft.costMn ?? ""}
+                            placeholder="Ex: 2 MN"
+                            onChange={(e) =>
+                              setAbilityDraft({
+                                ...abilityDraft,
+                                costMn: e.target.value || undefined,
+                              })
+                            }
+                            className="rpg-input w-full !py-1 text-xs disabled:opacity-50"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`ab-prereq-${ab.id}`}
+                            className="mb-1 block text-[10px] font-semibold uppercase"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            Pré-requisito
+                          </label>
+                          <input
+                            id={`ab-prereq-${ab.id}`}
+                            type="text"
+                            value={abilityDraft.prerequisite ?? ""}
+                            placeholder="Opcional"
+                            onChange={(e) =>
+                              setAbilityDraft({
+                                ...abilityDraft,
+                                prerequisite: e.target.value || undefined,
+                              })
+                            }
+                            className="rpg-input w-full !py-1 text-xs"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`ab-desc-${ab.id}`}
+                            className="mb-1 block text-[10px] font-semibold uppercase"
+                            style={{ color: "var(--text-muted)" }}
+                          >
+                            Descrição
+                          </label>
+                          <textarea
+                            id={`ab-desc-${ab.id}`}
+                            rows={3}
+                            value={abilityDraft.description}
+                            onChange={(e) =>
+                              setAbilityDraft({ ...abilityDraft, description: e.target.value })
+                            }
+                            className="rpg-input w-full !py-1 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAbilityId(null);
+                            setAbilityDraft(null);
+                          }}
+                          className="rpg-btn-secondary !px-3 !py-1 text-xs"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const trimmedName = abilityDraft.name.trim() || ab.name;
+                            const trimmedDesc = abilityDraft.description.trim() || ab.description;
+                            const normalizedKind = abilityDraft.kind ?? "Passiva";
+                            const nextAbility: AbilityEntry = {
+                              ...abilityDraft,
+                              name: trimmedName,
+                              description: trimmedDesc,
+                              kind: normalizedKind,
+                              costMn:
+                                normalizedKind === "Ativa"
+                                  ? abilityDraft.costMn?.trim() || undefined
+                                  : undefined,
+                              prerequisite: abilityDraft.prerequisite?.trim() || undefined,
+                            };
+                            updateSheet({
+                              abilities: sheet.abilities.map((x) =>
+                                x.id === ab.id ? nextAbility : x,
+                              ),
+                            });
+                            setEditingAbilityId(null);
+                            setAbilityDraft(null);
+                          }}
+                          className="rpg-btn-primary !px-3 !py-1 text-xs"
+                        >
+                          <Check size={12} className="mr-1 inline" /> Salvar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={ab.id}
@@ -1471,6 +1671,19 @@ export function CharacterSheetView({
                       <button
                         type="button"
                         onClick={() => {
+                          setEditingAbilityId(ab.id);
+                          setAbilityDraft({ ...ab });
+                        }}
+                        title="Editar habilidade"
+                        aria-label={`Editar ${ab.name}`}
+                        className="rounded p-1 opacity-70 hover:opacity-100"
+                        style={{ color: "var(--accent)" }}
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
                           if (window.confirm(`Remover a habilidade "${ab.name}"?`)) {
                             updateSheet({
                               abilities: sheet.abilities.filter((x) => x.id !== ab.id),
@@ -1478,6 +1691,7 @@ export function CharacterSheetView({
                           }
                         }}
                         title="Remover habilidade"
+                        aria-label={`Remover ${ab.name}`}
                         className="rounded p-1 opacity-60 hover:opacity-100"
                         style={{ color: "var(--danger)" }}
                       >
