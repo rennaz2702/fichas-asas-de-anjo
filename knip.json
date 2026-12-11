@@ -18,6 +18,7 @@
     "electron-builder",
     "concurrently",
     "wait-on",
+    "@tauri-apps/api",
     "@tauri-apps/cli",
     "@vitest/coverage-v8"
   ]

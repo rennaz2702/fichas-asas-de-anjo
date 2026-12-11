@@ -255,6 +255,35 @@ export function computeMovement(
   };
 }
 
+export interface EffectiveMovementResult extends ComputedMovement {
+  displayText: string;
+  isOverridden: boolean;
+}
+
+export function resolveEffectiveMovement(
+  sheet: CharacterSheet,
+  isOverloadedOverride?: boolean,
+): EffectiveMovementResult {
+  const isOverloaded =
+    isOverloadedOverride !== undefined
+      ? isOverloadedOverride
+      : computeInventoryStats(sheet).isOverloaded;
+  const base = computeMovement(sheet.attributes, sheet.raceId, isOverloaded);
+  const override = sheet.movementOverride?.trim();
+  if (override) {
+    return {
+      ...base,
+      displayText: override,
+      isOverridden: true,
+    };
+  }
+  return {
+    ...base,
+    displayText: `${base.effective}m`,
+    isOverridden: false,
+  };
+}
+
 /**
  * Calculates auto HP and MN maximums for a given archetype, level, and attributes.
  * Level 1: baseHp / baseMn
@@ -633,6 +662,8 @@ export function createNewCharacterSheet(params: {
     name: params.name.trim() || "Aventureiro sem Nome",
     level: 1,
     element: innateElement?.elementId ?? null,
+    rp: "",
+    movementOverride: null,
     raceId: race.id,
     matrixId: params.matrixId,
     archetypeId: arch.id,
@@ -654,6 +685,9 @@ export function createNewCharacterSheet(params: {
     inventoryExpanded: false,
     currencies: { fb: 0, tp: 0, do: 0, lc: 0 },
     bio: {
+      age: "",
+      height: "",
+      origin: "",
       houseOrClan: "Nenhuma / Plebeu",
       guild: "Asas de Anjo",
       adventurerRank: "Grau D",

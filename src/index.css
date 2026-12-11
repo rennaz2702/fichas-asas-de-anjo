@@ -301,3 +301,39 @@ body::before {
     animation: none;
   }
 }
+
+@media print {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --bg-app: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --bg-surface-2: #f8f8f8 !important;
+    --bg-elevated: #ffffff !important;
+    --bg-input: #ffffff !important;
+    --text-primary: #111111 !important;
+    --text-secondary: #333333 !important;
+    --text-muted: #555555 !important;
+    --accent: #4a2c0a !important;
+    --accent-strong: #2d1a04 !important;
+    --border-subtle: #cccccc !important;
+    --border-strong: #999999 !important;
+  }
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+  }
+  body::before,
+  body::after,
+  .no-print {
+    display: none !important;
+  }
+  .rpg-card,
+  .rpg-card-elevated {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: 1px solid #999999 !important;
+    box-shadow: none !important;
+  }
+}

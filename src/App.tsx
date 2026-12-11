@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   Cloud,
@@ -324,7 +324,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col">
       {/* Top Navigation Bar */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        className="no-print sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
           backgroundColor: theme === "dark" ? "rgba(10, 9, 13, 0.92)" : "rgba(234, 215, 178, 0.92)",
           borderColor: "var(--border-subtle)",
@@ -501,79 +501,81 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content with Lazy Loading + Skeletons + Motion Principles */}
+      {/* Main Content with Lazy Loading + Skeletons + Smooth Non-Blocking Transition */}
       <main className="flex-1 px-4 py-6">
         {loading ? (
           <DashboardSkeleton />
         ) : (
           <Suspense fallback={fallbackForTab}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${activeTab}-${creatingCharacter ? "wiz" : (activeSheet?.id ?? "none")}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2, ease: MOTION_EASE }}
-              >
-                {activeTab === "home" &&
-                  (!user ? (
-                    <AuthScreen onOpenCloudConfig={() => setCloudModalOpen(true)} />
-                  ) : (
-                    <HomeDashboard
-                      characters={characters}
-                      incomingInvites={incomingInvites}
-                      loadingData={loadingData}
-                      onRefresh={refreshUserData}
-                      onSelectCharacter={(s) => void handleSelectCharacter(s)}
-                      onCreateNewCharacter={handleCreateNewCharacter}
-                      onOpenImportModal={() => setImportModalOpen(true)}
-                      onDeleteCharacter={handleDeleteCharacter}
-                      onRespondInvite={handleRespondInvite}
-                      onJoinByCode={handleJoinByCode}
-                    />
-                  ))}
+            <motion.div
+              key={
+                activeTab === "sheet"
+                  ? `sheet-${creatingCharacter ? "wiz" : (activeSheet?.id ?? "none")}`
+                  : activeTab
+              }
+              initial={{ opacity: 0.92, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: MOTION_EASE }}
+            >
+              {activeTab === "home" &&
+                (!user ? (
+                  <AuthScreen onOpenCloudConfig={() => setCloudModalOpen(true)} />
+                ) : (
+                  <HomeDashboard
+                    characters={characters}
+                    incomingInvites={incomingInvites}
+                    loadingData={loadingData}
+                    onRefresh={refreshUserData}
+                    onSelectCharacter={(s) => void handleSelectCharacter(s)}
+                    onCreateNewCharacter={handleCreateNewCharacter}
+                    onOpenImportModal={() => setImportModalOpen(true)}
+                    onDeleteCharacter={handleDeleteCharacter}
+                    onRespondInvite={handleRespondInvite}
+                    onJoinByCode={handleJoinByCode}
+                  />
+                ))}
 
-                {activeTab === "sheet" &&
-                  (!user ? (
-                    <AuthScreen onOpenCloudConfig={() => setCloudModalOpen(true)} />
-                  ) : creatingCharacter || !activeSheet ? (
-                    <CharacterWizard
-                      ownerId={user.id}
-                      ownerNickname={user.nickname}
-                      onCancel={
-                        activeSheet
-                          ? () => {
-                              setCreatingCharacter(false);
-                              setPendingLinkInviteId(null);
-                            }
-                          : () => {
-                              setPendingLinkInviteId(null);
-                              setActiveTab("home");
-                            }
-                      }
-                      onComplete={handleWizardOrImportComplete}
-                    />
-                  ) : (
-                    <CharacterSheetView
-                      sheet={activeSheet}
-                      allCharacters={characters}
-                      subTab={sheetSubTab}
-                      onSubTabChange={setSheetSubTab}
-                      saving={savingSheet}
-                      onSwitchCharacter={(s) => void handleSelectCharacter(s)}
-                      onChange={handleSheetChange}
-                      onSaveNow={persistSheetNow}
-                      onCreateNew={() => handleCreateNewCharacter()}
-                    />
-                  ))}
+              {activeTab === "sheet" &&
+                (!user ? (
+                  <AuthScreen onOpenCloudConfig={() => setCloudModalOpen(true)} />
+                ) : creatingCharacter || !activeSheet ? (
+                  <CharacterWizard
+                    ownerId={user.id}
+                    ownerNickname={user.nickname}
+                    onCancel={
+                      activeSheet
+                        ? () => {
+                            setCreatingCharacter(false);
+                            setPendingLinkInviteId(null);
+                          }
+                        : () => {
+                            setPendingLinkInviteId(null);
+                            setActiveTab("home");
+                          }
+                    }
+                    onComplete={handleWizardOrImportComplete}
+                  />
+                ) : (
+                  <CharacterSheetView
+                    sheet={activeSheet}
+                    allCharacters={characters}
+                    subTab={sheetSubTab}
+                    onSubTabChange={setSheetSubTab}
+                    saving={savingSheet}
+                    saveMode={service.mode}
+                    onSwitchCharacter={(s) => void handleSelectCharacter(s)}
+                    onChange={handleSheetChange}
+                    onSaveNow={persistSheetNow}
+                    onCreateNew={() => handleCreateNewCharacter()}
+                  />
+                ))}
 
-                {activeTab === "gm" && (
-                  <GmSessionsTab onOpenCloudConfig={() => setCloudModalOpen(true)} />
-                )}
+              {activeTab === "gm" && (
+                <GmSessionsTab onOpenCloudConfig={() => setCloudModalOpen(true)} />
+              )}
 
-                {activeTab === "map" && <EvermereMapTab />}
-              </motion.div>
-            </AnimatePresence>
+              {activeTab === "map" && <EvermereMapTab />}
+            </motion.div>
           </Suspense>
         )}
       </main>

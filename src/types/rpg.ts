@@ -157,6 +157,9 @@ export interface Currencies {
 }
 
 export interface CharacterBio {
+  age?: string;
+  height?: string;
+  origin?: string;
   houseOrClan: string;
   guild: string;
   adventurerRank: string;
@@ -179,6 +182,8 @@ export interface CharacterSheet {
   name: string;
   level: number;
   element?: ElementId | null;
+  rp?: string;
+  movementOverride?: string | null;
   raceId: string;
   matrixId: string;
   archetypeId: ArchetypeId;

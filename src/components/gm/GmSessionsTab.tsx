@@ -25,12 +25,12 @@ import type { SessionInvite, SessionLinkedMember, SessionRecord } from "../../ty
 import {
   computeDefenses,
   computeInventoryStats,
-  computeMovement,
   computeSkills,
   getClassById,
   getEffectiveMaxHpMn,
   getRaceById,
   getSubclassById,
+  resolveEffectiveMovement,
 } from "../../utils/calculations";
 import { GmNpcBestiaryPanel } from "./GmNpcBestiaryPanel";
 
@@ -623,11 +623,7 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
                         const { hpMax, mnMax } = getEffectiveMaxHpMn(character);
                         const defs = computeDefenses(character.attributes, character.raceId);
                         const inv = computeInventoryStats(character);
-                        const mov = computeMovement(
-                          character.attributes,
-                          character.raceId,
-                          inv.isOverloaded,
-                        );
+                        const mov = resolveEffectiveMovement(character, inv.isOverloaded);
                         const skills = computeSkills(character, inv.isOverloaded);
                         const expanded = !!expandedSkillsByChar[character.id];
                         const lowHp = character.hpCurrent <= Math.ceil(hpMax * 0.25);
@@ -688,7 +684,7 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
                                   className="rounded px-2 py-1 font-semibold"
                                   style={{ backgroundColor: "var(--bg-input)" }}
                                 >
-                                  {mov.effective}m
+                                  {mov.displayText}
                                 </span>
                               </div>
                             </div>

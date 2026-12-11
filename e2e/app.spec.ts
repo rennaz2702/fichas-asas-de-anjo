@@ -52,7 +52,7 @@ test.describe("Fichas Asas de Anjo E2E", () => {
 
     // 3. Modo Editar, Elemento Nível 50 (Eco Inerte -> MN = 1) e Sub-abas da Ficha
     await page.getByRole("button", { name: "Editar" }).click();
-    await expect(page.getByText(/Modo de Edição Ativo/i)).toBeVisible();
+    await expect(page.getByText(/Modo de Edição(?: Estrutural)? Ativo/i)).toBeVisible();
     await expect(page.getByLabel("Elemento")).toHaveCount(0);
     const levelInput = page
       .locator("div")
