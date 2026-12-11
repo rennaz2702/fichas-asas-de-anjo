@@ -56,6 +56,12 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByRole("button", { name: /Concluir Edição/i }).click();
     await page.getByRole("button", { name: /Combate/i }).click();
     await expect(page.getByText(/Armas/i).first()).toBeVisible();
+    await page.getByRole("button", { name: /Adicionar Arma/i }).click();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await page.getByRole("button", { name: /Adicionar Habilidade/i }).click();
+    await expect(page.getByText(/Explosão Arcana/i).first()).toBeVisible();
+    await expect(page.getByText(/Ativa • 8 MN/i).first()).toBeVisible();
+    await page.getByRole("button", { name: "Fechar" }).click();
     await page.getByRole("button", { name: /Inventário/i }).click();
     await expect(page.getByText(/Moedas/i).first()).toBeVisible();
 

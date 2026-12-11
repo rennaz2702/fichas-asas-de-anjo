@@ -535,146 +535,216 @@ export interface ArchetypeAbilityCatalogEntry extends Omit<AbilityEntry, "id" | 
 }
 
 export const ARCHETYPE_ABILITIES_CATALOG: ArchetypeAbilityCatalogEntry[] = [
-  // Pugnadores (9)
+  // Pugnadores (9 - Seção 4.10.1)
   {
     archetype: "pugnadores",
-    name: "Golpe Brutal",
-    description: "Gasta 3 MN para adicionar +1d8 de dano em um ataque físico corpo a corpo.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Postura Inabalável",
-    description: "Recebe +4 em Bloqueio até o início do próximo turno.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Investida Implacável",
-    description: "Move-se até o dobro do deslocamento em linha reta e realiza um ataque com +1d.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Fôlego de Guerra",
-    description: "Ação bônus: recupera 1d8+VIT de HP 1 vez por combate.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Quebra-Escudo",
-    description: "Ataque físico ignora metade do RP de armaduras ou escudos do alvo.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Contra-Ataque Marcial",
-    description: "Reação: ao bloquear um ataque corpo a corpo, desfere um golpe imediato.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Grito de Batalha",
-    description: "Aliados em 9m recebem +1d em testes de Violência e Coragem por 2 rodadas.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Domínio das Armas",
-    description: "Aumenta em +1 a margem de crítico com sua arma favorita.",
-  },
-  {
-    archetype: "pugnadores",
-    name: "Vontade de Ferro",
-    description: "Pode refazer 1 teste falho de Fortitude ou Coragem por combate.",
-  },
-
-  // Feiticeiros (9)
-  {
-    archetype: "feiticeiros",
-    name: "Canalização Eficiente",
-    description: "Reduz em 2 MN o custo de um feitiço (mínimo 1 MN).",
-  },
-  {
-    archetype: "feiticeiros",
-    name: "Foco Elemental",
+    name: "Golpe Impactante",
+    kind: "Ativa",
+    costMn: "7 MN",
     description:
-      "Escolhe 1 elemento da Septarquia: recebe +1d em testes de Feitiço desse elemento.",
+      "Canaliza energia mágica em sua arma, causando um impacto maior e afastando o alvo do golpe em até 5m de distância.",
   },
   {
-    archetype: "feiticeiros",
-    name: "Escudo de Mana",
-    description: "Reação: absorve dano sofrido descontando o valor de MN em vez de HP.",
+    archetype: "pugnadores",
+    name: "Força Inabalável",
+    kind: "Ativa",
+    costMn: "9 MN",
+    description:
+      "Aumenta em +1 o atributo FOR por 1d3 rodadas, elevando também o bônus de Violência em 1 nível conforme a tabela de perícias, se aplicável.",
   },
   {
-    archetype: "feiticeiros",
-    name: "Conjuração Dupla",
-    description: "Permite conjurar dois feitiços de GD 15 na mesma rodada gastando +4 MN.",
+    archetype: "pugnadores",
+    name: "Fúria Destrutiva",
+    kind: "Ativa",
+    costMn: "10 MN",
+    description:
+      "Canaliza energia mágica pelo corpo entrando em estado de fúria; aumenta o dano de suas armas físicas em +1d base por 3 turnos em um combate.",
   },
   {
-    archetype: "feiticeiros",
-    name: "Recuperação Arcana",
-    description: "Durante um descanso curto, recupera 1d10+MAG de MN adicional.",
+    archetype: "pugnadores",
+    name: "Postura Defensiva",
+    kind: "Ativa",
+    costMn: "8 MN",
+    prerequisite: "3 em DES ou 3 em VIT",
+    description:
+      "Assume uma posição defensiva, aumentando em +3 as Defesas Padrão, Esquiva e Bloqueio.",
   },
   {
-    archetype: "feiticeiros",
-    name: "Sobrecarga Mágica",
-    description: "Adiciona +2d6 de dano a um feitiço ofensivo; exige teste de Fortitude.",
+    archetype: "pugnadores",
+    name: "Vigor Incessante",
+    kind: "Passiva",
+    description:
+      "Lvl. I: recupera 1d8+6 de HP ao derrotar um inimigo. Lvl. II (Lvl. 35): 1d10+8 HP. Lvl. III (Lvl. 70): 1d12+10 HP. Precisa ser escolhida apenas uma vez.",
   },
   {
-    archetype: "feiticeiros",
-    name: "Ruptura de Barreira",
-    description: "Seus feitiços ignoram 5 pontos de resistência elemental do alvo.",
+    archetype: "pugnadores",
+    name: "Resistência Inata",
+    kind: "Passiva",
+    prerequisite: "4 em VIT ou 1d6 em Fortitude",
+    description: "Recebe +5 RP contra golpes físicos naturais.",
   },
   {
-    archetype: "feiticeiros",
-    name: "Sentido Arcano",
-    description: "Detecta automaticamente auras mágicas e armadilhas arcanas a até 15m.",
+    archetype: "pugnadores",
+    name: "Domínio de Armas",
+    kind: "Passiva",
+    prerequisite: "5 em INT",
+    description:
+      "Adquire +1d base de bônus em uma perícia de ataque com armas à escolha do jogador (Feitiço, Mira ou Violência).",
   },
   {
-    archetype: "feiticeiros",
-    name: "Eco Elemental",
-    description: "O efeito secundário de um feitiço persiste por +1 rodada extra.",
+    archetype: "pugnadores",
+    name: "Proteção Aliada",
+    kind: "Passiva",
+    prerequisite: "3 em CAR",
+    description:
+      "Fornece +15 RP para até dois aliados em curto alcance (9m) que estejam com menos de 1/4 do HP máximo.",
+  },
+  {
+    archetype: "pugnadores",
+    name: "Aprimorar Combate",
+    kind: "Passiva",
+    description:
+      "Recebe 2d6 para distribuir entre suas perícias de ataque (Mira ou Violência). Pode ser escolhida várias vezes.",
   },
 
-  // Exímios (9)
+  // Feiticeiros (9 - Seção 4.10.2)
+  {
+    archetype: "feiticeiros",
+    name: "Explosão Arcana",
+    kind: "Ativa",
+    costMn: "8 MN",
+    description:
+      "Ao acertar um feitiço crítico, pode gastar energia mágica extra para causar uma explosão do mesmo elemento, causando 2d4 de dano em uma área de 5m.",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Esfera Caótica",
+    kind: "Ativa",
+    costMn: "6 MN",
+    description:
+      "Conjura uma esfera que flutua por 9m até o inimigo, causando 2d6 de dano em área de 3m de um elemento aleatório em 1d7 (1 Água, 2 Fogo, 3 Gelo, 4 Metal, 5 Raio, 6 Natureza, 7 Vento).",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Conjuração Rápida",
+    kind: "Ativa",
+    costMn: "15 MN",
+    description:
+      "Ao lançar um feitiço duplo que normalmente exigiria 2 turnos, consegue executá-lo em apenas 1 turno.",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Escudo Septárquico",
+    kind: "Ativa",
+    costMn: "9 MN",
+    prerequisite: "3 em MAG",
+    description:
+      "Cria um escudo de 10 RP que protege contra um elemento específico à escolha do usuário por 1d4 rodadas.",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Bruxaria Infinita",
+    kind: "Passiva",
+    description:
+      "Lvl. I: recupera 1d8+6 de MN ao fim do combate. Lvl. II (Lvl. 35): 1d10+8 MN. Lvl. III (Lvl. 70): 1d12+10 MN. Precisa ser escolhida apenas uma vez.",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Erudição Mágica",
+    kind: "Passiva",
+    prerequisite: "3 em MAG ou 1d8 em Arcanismo",
+    description:
+      "Ao interagir com textos, runas ou artefatos mágicos, consegue identificar detalhes ocultos com maior facilidade.",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Barreira Mágica",
+    kind: "Passiva",
+    description: "Recebe +10 RP contra o primeiro feitiço ofensivo de que for alvo na cena.",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Fluxo Contínuo",
+    kind: "Passiva",
+    description:
+      "Após conjurar um feitiço, o próximo terá seu custo de MN reduzido em -5 (se custar 5 MN ou menos, passa a custar 1 MN).",
+  },
+  {
+    archetype: "feiticeiros",
+    name: "Aprimorar Magias",
+    kind: "Passiva",
+    description: "Recebe 1d6+1d4 ou 1d10 em Feitiço. Pode ser escolhida várias vezes.",
+  },
+
+  // Exímios (9 - Seção 4.10.3)
   {
     archetype: "eximios",
-    name: "Mestre das Perícias",
-    description: "Aplica INT d4 como bônus adicional em testes de perícias escolhidas.",
+    name: "Rastreamento Silencioso",
+    kind: "Ativa",
+    costMn: "5 MN",
+    description:
+      "Aumenta em +1d base o bônus das perícias de Exploração e Percepção para localizar rastros e pistas durante uma cena inteira.",
   },
   {
     archetype: "eximios",
-    name: "Olho Clínico",
-    description: "Identifica pontos fracos do alvo concedendo +1d no próximo ataque do grupo.",
+    name: "Disputa Sombria",
+    kind: "Ativa",
+    costMn: "10 MN",
+    description:
+      "Faz um teste de Furtividade contra a Percepção do oponente; em sucesso, reduz em -1d base o bônus de Percepção inimiga por 1d3 rodadas.",
   },
   {
     archetype: "eximios",
-    name: "Esquiva Acrobática",
-    description: "Reação: soma +4 à Esquiva contra um ataque e move-se 3m sem provocar reação.",
+    name: "Mapa Mental",
+    kind: "Ativa",
+    costMn: "9 MN",
+    prerequisite: "3 em INT",
+    description:
+      "Ao entrar em uma masmorra ou local fechado, memoriza o caminho de volta para que o grupo não se perca lá dentro.",
   },
   {
     archetype: "eximios",
-    name: "Mãos Ligeiras",
-    description: "Usa itens do inventário ou aplica poções como ação livre.",
+    name: "Tiro Explosivo",
+    kind: "Ativa",
+    costMn: "8 MN",
+    description:
+      "Ao atirar com arco ou balestra, um dos quatro primeiros projéteis (decidido em 1d4) explode causando 1d8+2 de dano (inimigos a até 3m sofrem metade).",
   },
   {
     archetype: "eximios",
-    name: "Plano Tático",
-    description: "Troca a ordem de iniciativa entre dois aliados dispostos.",
+    name: "Evasão Perfeita",
+    kind: "Passiva",
+    description:
+      "Recebe +2d base em Reflexos contra ataques em área: igual à GD leva 3/4 do dano; +3 acima leva 1/2; +7 acima leva 1/4; +10 ou mais anula o dano.",
   },
   {
     archetype: "eximios",
-    name: "Emboscada Calculada",
-    description: "Na 1ª rodada do combate, seus ataques causam +2d6 de dano extra.",
+    name: "Agilidade de Dois Gumes",
+    kind: "Passiva",
+    description:
+      "No início do combate, antes da iniciativa, rola 1d4: 4 vai para o topo da ordem; 2 ou 3 rola normalmente; 1 vai para o último lugar sem teste.",
   },
   {
     archetype: "eximios",
-    name: "Engenhoca Improvisada",
-    description: "Cria um dispositivo rápido em cena com teste de Engenharia.",
+    name: "Caçador de Fracos",
+    kind: "Passiva",
+    prerequisite: "3 em DES ou FOR, ou 1d8 em Mira ou Violência",
+    description:
+      "Recebe +2d base de bônus da sua arma empunhada contra inimigos com RP menor que o seu.",
   },
   {
     archetype: "eximios",
-    name: "Passo Silencioso",
-    description: "Move-se em velocidade normal enquanto furtivo sem penalidade.",
+    name: "Contra-ataque Ágil",
+    kind: "Passiva",
+    description:
+      "Sempre que esquivar de um ataque com uma reação, rola 1d4; em resultado par, realiza um ataque imediato com a arma sacada (ímpar não faz nada).",
   },
   {
     archetype: "eximios",
-    name: "Versatilidade Exímia",
-    description: "1x por sessão, realiza um teste de perícia restrita (*) mesmo sem treinamento.",
+    name: "Aprimorar Versatilidade",
+    kind: "Passiva",
+    description:
+      "Recebe 2d8 para distribuir entre Reflexos e Fortitude, ou entre Mira e Violência. Pode ser escolhida várias vezes.",
   },
 ];
 
