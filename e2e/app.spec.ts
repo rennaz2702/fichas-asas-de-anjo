@@ -50,10 +50,22 @@ test.describe("Fichas Asas de Anjo E2E", () => {
 
     await expect(page.getByRole("heading", { name: "Kaelen E2E" })).toBeVisible();
 
-    // 3. Modo Editar e Sub-abas da Ficha
+    // 3. Modo Editar, Elemento Nível 50 (Eco Inerte -> MN = 1) e Sub-abas da Ficha
     await page.getByRole("button", { name: "Editar" }).click();
     await expect(page.getByText(/Modo de Edição Ativo/i)).toBeVisible();
+    await expect(page.getByLabel("Elemento")).toHaveCount(0);
+    const levelInput = page
+      .locator("div")
+      .filter({ hasText: /^Nível \(1–100\)/ })
+      .locator("input");
+    await levelInput.fill("50");
+    await levelInput.press("Enter");
+    await expect(page.getByLabel("Elemento")).toBeVisible();
+    await page.getByLabel("Elemento").selectOption("ruptura");
     await page.getByRole("button", { name: /Concluir Edição/i }).click();
+    await expect(page.getByText("Eco Inerte (Ruptura Absoluta)")).toBeVisible();
+    await expect(page.getByLabel("MN Atual")).toHaveValue("1");
+    await expect(page.getByTestId("mn-max-display")).toHaveText(/^1\*?$/);
     await page.getByRole("button", { name: /Combate/i }).click();
     await expect(page.getByText(/Armas/i).first()).toBeVisible();
     await page.getByRole("button", { name: /Adicionar Arma/i }).click();

@@ -178,6 +178,7 @@ export interface CharacterSheet {
   ownerNickname?: string;
   name: string;
   level: number;
+  element?: ElementId | null;
   raceId: string;
   matrixId: string;
   archetypeId: ArchetypeId;

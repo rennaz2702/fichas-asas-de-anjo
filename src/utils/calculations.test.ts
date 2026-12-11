@@ -13,6 +13,7 @@ import {
   validateNickname,
 } from "../services/dataService";
 import {
+  applyEcoInerteMana,
   buildCoreAbilities,
   computeAutoMaxHpMn,
   computeDefenses,
@@ -330,5 +331,34 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     for (const art of officialArtifacts) {
       expect(names.has(art)).toBe(true);
     }
+  });
+
+  it("forces MN current and max to 1 when level >= 50 and element is Eco Inerte (ruptura)", () => {
+    const base = createNewCharacterSheet({
+      id: "char-eco",
+      ownerId: "u1",
+      name: "Vex",
+      raceId: "humano",
+      matrixId: "academico",
+      classId: "mago",
+      subclassId: "destrutivo",
+      attributes: { FOR: 0, DES: 1, MAG: 4, VIT: 1, INT: 4, CAR: 0 },
+    });
+
+    // Below level 50, applyEcoInerteMana must not override MN
+    const lowLvl = applyEcoInerteMana({ ...base, level: 49, element: "ruptura" });
+    expect(lowLvl.mnCurrent).toBe(base.mnCurrent);
+    expect(lowLvl.mnMaxOverride).toBeNull();
+
+    // At level 50 with a Septarquia element, MN remains normal
+    const fireLvl50 = applyEcoInerteMana({ ...base, level: 50, element: "fogo" });
+    expect(fireLvl50.mnCurrent).toBe(base.mnCurrent);
+    expect(fireLvl50.mnMaxOverride).toBeNull();
+
+    // At level 50 with Eco Inerte (ruptura), both mnCurrent and mnMax/mnMaxOverride become 1
+    const ecoLvl50 = applyEcoInerteMana({ ...base, level: 50, element: "ruptura" });
+    expect(ecoLvl50.mnCurrent).toBe(1);
+    expect(ecoLvl50.mnMax).toBe(1);
+    expect(ecoLvl50.mnMaxOverride).toBe(1);
   });
 });
