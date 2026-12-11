@@ -69,6 +69,9 @@ export function CatalogPickerModal({
 
   // Custom Ability state
   const [caName, setCaName] = useState("");
+  const [caKind, setCaKind] = useState<"Ativa" | "Passiva">("Ativa");
+  const [caCostMn, setCaCostMn] = useState("");
+  const [caPrereq, setCaPrereq] = useState("");
   const [caDesc, setCaDesc] = useState("");
 
   // Reset all state cleanly whenever modal opens or switches kind
@@ -93,6 +96,9 @@ export function CatalogPickerModal({
     setCsDesc("");
     setCiName("");
     setCiQty("1");
+    setCaKind("Ativa");
+    setCaCostMn("");
+    setCaPrereq("");
     setCiSlots("1");
     setCiNotes("");
     setCaName("");
@@ -218,6 +224,9 @@ export function CatalogPickerModal({
         id: makeUuid(),
         name: caName.trim(),
         source: "Personalizada",
+        kind: caKind,
+        costMn: caKind === "Ativa" && caCostMn.trim() ? caCostMn.trim() : undefined,
+        prerequisite: caPrereq.trim() || undefined,
         description: caDesc.trim() || "Habilidade personalizada.",
       });
       onClose();
@@ -491,7 +500,7 @@ export function CatalogPickerModal({
                         className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
                       >
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-display text-sm font-bold">{ab.name}</span>
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] uppercase"
@@ -508,7 +517,29 @@ export function CatalogPickerModal({
                             >
                               {ab.archetype}
                             </span>
+                            {ab.kind && (
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px]"
+                                style={{
+                                  backgroundColor:
+                                    ab.kind === "Ativa" ? "var(--mn-soft)" : "var(--bg-input)",
+                                  color:
+                                    ab.kind === "Ativa" ? "var(--mn-color)" : "var(--text-muted)",
+                                }}
+                              >
+                                {ab.kind}
+                                {ab.costMn ? ` • ${ab.costMn}` : ""}
+                              </span>
+                            )}
                           </div>
+                          {ab.prerequisite && (
+                            <p
+                              className="mt-0.5 text-[11px] font-semibold"
+                              style={{ color: "var(--warning)" }}
+                            >
+                              Pré-requisito: {ab.prerequisite}
+                            </p>
+                          )}
                           <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
                             {ab.description}
                           </p>
@@ -518,6 +549,9 @@ export function CatalogPickerModal({
                             id: makeUuid(),
                             name: ab.name,
                             source: "Arquétipo",
+                            kind: ab.kind,
+                            costMn: ab.costMn,
+                            prerequisite: ab.prerequisite,
                             description: ab.description,
                           }),
                         )}
@@ -725,17 +759,55 @@ export function CatalogPickerModal({
 
               {kind === "ability" && (
                 <>
-                  <div>
-                    <label className="font-gothic mb-1 block text-xs uppercase">
-                      Nome da Habilidade
-                    </label>
-                    <input
-                      value={caName}
-                      onChange={(e) => setCaName(e.target.value)}
-                      required
-                      placeholder="Ex: Bênção da Guilda"
-                      className="rpg-input w-full"
-                    />
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Nome da Habilidade
+                      </label>
+                      <input
+                        value={caName}
+                        onChange={(e) => setCaName(e.target.value)}
+                        required
+                        placeholder="Ex: Bênção da Guilda"
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">Tipo</label>
+                      <select
+                        value={caKind}
+                        onChange={(e) => setCaKind(e.target.value as "Ativa" | "Passiva")}
+                        className="rpg-input w-full"
+                      >
+                        <option value="Ativa">Ativa</option>
+                        <option value="Passiva">Passiva</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Gasto de Mana (opcional)
+                      </label>
+                      <input
+                        value={caCostMn}
+                        onChange={(e) => setCaCostMn(e.target.value)}
+                        placeholder="Ex: 7 MN"
+                        disabled={caKind === "Passiva"}
+                        className="rpg-input w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-gothic mb-1 block text-xs uppercase">
+                        Pré-requisito (opcional)
+                      </label>
+                      <input
+                        value={caPrereq}
+                        onChange={(e) => setCaPrereq(e.target.value)}
+                        placeholder="Ex: 3 em MAG"
+                        className="rpg-input w-full"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="font-gothic mb-1 block text-xs uppercase">Descrição</label>

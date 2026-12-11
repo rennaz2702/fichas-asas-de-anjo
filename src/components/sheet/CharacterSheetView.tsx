@@ -33,7 +33,13 @@ import {
   NOBLE_HOUSES,
   RACES,
 } from "../../data/rules";
-import type { AttributeKey, CharacterSheet, InventoryItem, SkillId } from "../../types/rpg";
+import type {
+  AttributeKey,
+  CharacterSheet,
+  InventoryItem,
+  SkillId,
+  WeaponEntry,
+} from "../../types/rpg";
 import {
   ATTRIBUTE_ABSOLUTE_MAX,
   buildCoreAbilities,
@@ -45,6 +51,7 @@ import {
   getArchetypeById,
   getAttributeBonusDie,
   getClassById,
+  getDefaultCritThreshold,
   getEffectiveMaxHpMn,
   getMatrixById,
   getRaceById,
@@ -148,6 +155,9 @@ export function CharacterSheetView({
 }: CharacterSheetViewProps) {
   const [editMode, setEditMode] = useState(false);
   const [pickerKind, setPickerKind] = useState<PickerKind | null>(null);
+  const [editingWeaponId, setEditingWeaponId] = useState<string | null>(null);
+  const [weaponDraft, setWeaponDraft] = useState<WeaponEntry | null>(null);
+  const defaultCritThreshold = getDefaultCritThreshold(sheet.level);
   const [skillFilter, setSkillFilter] = useState<AttributeKey | "ALL">("ALL");
   const [savedToast, setSavedToast] = useState(false);
 
@@ -1082,46 +1092,207 @@ export function CharacterSheetView({
               </p>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
-                {sheet.weapons.map((w) => (
-                  <div
-                    key={w.id}
-                    className="rpg-card-elevated flex items-start justify-between gap-3 p-3.5"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-display text-base font-bold">{w.name}</span>
-                        <span
-                          className="rounded px-1.5 py-0.5 text-[10px]"
-                          style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
-                        >
-                          {w.category} • {w.slots} esp.
-                        </span>
+                {sheet.weapons.map((w) => {
+                  const isEditing = editingWeaponId === w.id && weaponDraft !== null;
+                  const effectiveCrit = w.critThreshold ?? defaultCritThreshold;
+
+                  if (isEditing && weaponDraft) {
+                    return (
+                      <div
+                        key={w.id}
+                        className="rpg-card-elevated space-y-2.5 p-3.5"
+                        style={{ borderColor: "var(--accent)" }}
+                      >
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div>
+                            <label className="font-gothic mb-0.5 block text-[10px] uppercase">
+                              Nome da Arma
+                            </label>
+                            <input
+                              value={weaponDraft.name}
+                              onChange={(e) =>
+                                setWeaponDraft({ ...weaponDraft, name: e.target.value })
+                              }
+                              className="rpg-input w-full !py-1 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="font-gothic mb-0.5 block text-[10px] uppercase">
+                              Teste de Ataque
+                            </label>
+                            <input
+                              value={weaponDraft.attackTest}
+                              onChange={(e) =>
+                                setWeaponDraft({ ...weaponDraft, attackTest: e.target.value })
+                              }
+                              className="rpg-input w-full !py-1 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="font-gothic mb-0.5 block text-[10px] uppercase">
+                              Dano
+                            </label>
+                            <input
+                              value={weaponDraft.damage}
+                              onChange={(e) =>
+                                setWeaponDraft({ ...weaponDraft, damage: e.target.value })
+                              }
+                              className="rpg-input w-full !py-1 text-xs"
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="font-gothic mb-0.5 block text-[10px] uppercase">
+                                Margem CRIT
+                              </label>
+                              <input
+                                type="number"
+                                min={10}
+                                max={20}
+                                value={weaponDraft.critThreshold ?? defaultCritThreshold}
+                                onChange={(e) =>
+                                  setWeaponDraft({
+                                    ...weaponDraft,
+                                    critThreshold: Math.max(
+                                      10,
+                                      Math.min(20, Number(e.target.value) || defaultCritThreshold),
+                                    ),
+                                  })
+                                }
+                                className="rpg-input w-full !py-1 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="font-gothic mb-0.5 block text-[10px] uppercase">
+                                Multiplicador
+                              </label>
+                              <input
+                                value={weaponDraft.crit}
+                                onChange={(e) =>
+                                  setWeaponDraft({ ...weaponDraft, crit: e.target.value })
+                                }
+                                placeholder="2x"
+                                className="rpg-input w-full !py-1 text-xs"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setWeaponDraft({
+                                ...weaponDraft,
+                                critThreshold: defaultCritThreshold,
+                              })
+                            }
+                            className="underline opacity-80 hover:opacity-100"
+                            style={{ color: "var(--accent)" }}
+                          >
+                            Usar padrão Nv.{sheet.level} (CRIT {defaultCritThreshold})
+                          </button>
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingWeaponId(null);
+                                setWeaponDraft(null);
+                              }}
+                              className="rpg-btn-secondary !px-2.5 !py-1 text-xs"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!weaponDraft.name.trim()) return;
+                                updateSheet({
+                                  weapons: sheet.weapons.map((x) =>
+                                    x.id === w.id
+                                      ? {
+                                          ...weaponDraft,
+                                          name: weaponDraft.name.trim(),
+                                          attackTest: weaponDraft.attackTest.trim() || "Violência",
+                                          damage: weaponDraft.damage.trim() || "1d6",
+                                          crit: weaponDraft.crit.trim() || "2x",
+                                        }
+                                      : x,
+                                  ),
+                                });
+                                setEditingWeaponId(null);
+                                setWeaponDraft(null);
+                              }}
+                              className="rpg-btn-primary flex items-center gap-1 !px-2.5 !py-1 text-xs"
+                            >
+                              <Check size={12} /> Salvar
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-                        Teste: <strong>{w.attackTest}</strong> • Dano: <strong>{w.damage}</strong> •
-                        Crítico: <strong>{w.crit}</strong>
-                      </p>
-                      {w.notes && (
-                        <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-                          {w.notes}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm(`Remover a arma "${w.name}" da ficha?`)) {
-                          updateSheet({ weapons: sheet.weapons.filter((x) => x.id !== w.id) });
-                        }
-                      }}
-                      title="Remover arma"
-                      className="rounded p-1 opacity-70 hover:opacity-100"
-                      style={{ color: "var(--danger)" }}
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={w.id}
+                      className="rpg-card-elevated flex items-start justify-between gap-3 p-3.5"
                     >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                ))}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-base font-bold">{w.name}</span>
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px]"
+                            style={{
+                              backgroundColor: "var(--accent-soft)",
+                              color: "var(--accent)",
+                            }}
+                          >
+                            {w.category} • {w.slots} esp.
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+                          Teste: <strong>{w.attackTest}</strong> • Dano: <strong>{w.damage}</strong>{" "}
+                          • Margem CRIT: <strong>{effectiveCrit}</strong> ({w.crit})
+                        </p>
+                        {w.notes && (
+                          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                            {w.notes}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingWeaponId(w.id);
+                            setWeaponDraft({
+                              ...w,
+                              critThreshold: w.critThreshold ?? defaultCritThreshold,
+                            });
+                          }}
+                          title="Editar arma"
+                          className="rounded p-1 opacity-75 hover:opacity-100"
+                          style={{ color: "var(--accent)" }}
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Remover a arma "${w.name}" da ficha?`)) {
+                              updateSheet({ weapons: sheet.weapons.filter((x) => x.id !== w.id) });
+                            }
+                          }}
+                          title="Remover arma"
+                          className="rounded p-1 opacity-70 hover:opacity-100"
+                          style={{ color: "var(--danger)" }}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1238,40 +1409,84 @@ export function CharacterSheetView({
               </button>
             </div>
             <div className="grid gap-2.5 md:grid-cols-2">
-              {sheet.abilities.map((ab) => (
-                <div
-                  key={ab.id}
-                  className="rpg-card-elevated flex items-start justify-between gap-3 p-3"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-sm font-bold">{ab.name}</span>
-                      <span
-                        className="rounded px-1.5 py-0.5 text-[10px]"
-                        style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
-                      >
-                        {ab.source}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                      {ab.description}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm(`Remover a habilidade "${ab.name}"?`)) {
-                        updateSheet({ abilities: sheet.abilities.filter((x) => x.id !== ab.id) });
-                      }
-                    }}
-                    title="Remover habilidade"
-                    className="rounded p-1 opacity-60 hover:opacity-100"
-                    style={{ color: "var(--danger)" }}
+              {sheet.abilities.map((ab) => {
+                const mnCostNum = ab.costMn ? Number.parseInt(ab.costMn.replace(/\D/g, ""), 10) : 0;
+                return (
+                  <div
+                    key={ab.id}
+                    className="rpg-card-elevated flex items-start justify-between gap-3 p-3"
                   >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-display text-sm font-bold">{ab.name}</span>
+                        <span
+                          className="rounded px-1.5 py-0.5 text-[10px]"
+                          style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
+                        >
+                          {ab.source}
+                        </span>
+                        {ab.kind && (
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px]"
+                            style={{
+                              backgroundColor:
+                                ab.kind === "Ativa" ? "var(--mn-soft)" : "var(--bg-input)",
+                              color: ab.kind === "Ativa" ? "var(--mn-color)" : "var(--text-muted)",
+                            }}
+                          >
+                            {ab.kind}
+                            {ab.costMn ? ` • ${ab.costMn}` : ""}
+                          </span>
+                        )}
+                      </div>
+                      {ab.prerequisite && (
+                        <p
+                          className="mt-0.5 text-[11px] font-semibold"
+                          style={{ color: "var(--warning)" }}
+                        >
+                          Pré-requisito: {ab.prerequisite}
+                        </p>
+                      )}
+                      <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                        {ab.description}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {mnCostNum > 0 && (
+                        <button
+                          type="button"
+                          disabled={sheet.mnCurrent < mnCostNum}
+                          onClick={() =>
+                            updateSheet({
+                              mnCurrent: Math.max(0, sheet.mnCurrent - mnCostNum),
+                            })
+                          }
+                          title={`Gastar ${mnCostNum} MN`}
+                          className="rpg-btn-secondary !px-2 !py-0.5 text-[10px]"
+                          style={{ color: "var(--mn-color)" }}
+                        >
+                          -{mnCostNum} MN
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Remover a habilidade "${ab.name}"?`)) {
+                            updateSheet({
+                              abilities: sheet.abilities.filter((x) => x.id !== ab.id),
+                            });
+                          }
+                        }}
+                        title="Remover habilidade"
+                        className="rounded p-1 opacity-60 hover:opacity-100"
+                        style={{ color: "var(--danger)" }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         </div>

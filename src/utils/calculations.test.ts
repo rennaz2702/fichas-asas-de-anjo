@@ -21,6 +21,7 @@ import {
   computeSkills,
   createNewCharacterSheet,
   getAttributeBonusDie,
+  getDefaultCritThreshold,
   getStartingBonuses,
   syncComputedVitals,
 } from "./calculations";
@@ -207,5 +208,38 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     const fakeAnonJwt = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ role: "anon" }))}.sig`;
     expect(isSupabaseServiceRoleKey(fakeServiceJwt)).toBe(true);
     expect(isSupabaseServiceRoleKey(fakeAnonJwt)).toBe(false);
+  });
+
+  it("computes default crit threshold by level (20 -> 19 -> 18 -> 17) and validates official archetype abilities", () => {
+    expect(getDefaultCritThreshold(1)).toBe(20);
+    expect(getDefaultCritThreshold(29)).toBe(20);
+    expect(getDefaultCritThreshold(30)).toBe(19);
+    expect(getDefaultCritThreshold(69)).toBe(19);
+    expect(getDefaultCritThreshold(70)).toBe(18);
+    expect(getDefaultCritThreshold(94)).toBe(18);
+    expect(getDefaultCritThreshold(95)).toBe(17);
+    expect(getDefaultCritThreshold(100)).toBe(17);
+
+    expect(ARCHETYPE_ABILITIES_CATALOG.filter((a) => a.archetype === "pugnadores")).toHaveLength(9);
+    expect(ARCHETYPE_ABILITIES_CATALOG.filter((a) => a.archetype === "feiticeiros")).toHaveLength(
+      9,
+    );
+    expect(ARCHETYPE_ABILITIES_CATALOG.filter((a) => a.archetype === "eximios")).toHaveLength(9);
+
+    const activeAbilities = ARCHETYPE_ABILITIES_CATALOG.filter((a) => a.kind === "Ativa");
+    expect(activeAbilities).toHaveLength(12);
+    for (const ab of activeAbilities) {
+      expect(ab.costMn).toMatch(/^\d+\s+MN$/);
+    }
+
+    expect(
+      ARCHETYPE_ABILITIES_CATALOG.find((a) => a.name === "Postura Defensiva")?.prerequisite,
+    ).toBe("3 em DES ou 3 em VIT");
+    expect(
+      ARCHETYPE_ABILITIES_CATALOG.find((a) => a.name === "Escudo Septárquico")?.prerequisite,
+    ).toBe("3 em MAG");
+    expect(ARCHETYPE_ABILITIES_CATALOG.find((a) => a.name === "Mapa Mental")?.prerequisite).toBe(
+      "3 em INT",
+    );
   });
 });

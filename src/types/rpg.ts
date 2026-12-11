@@ -114,6 +114,8 @@ export interface WeaponEntry {
   attackTest: string;
   damage: string;
   crit: string;
+  /** Minimum d20 roll for a critical hit (20 by default; reduces at levels 30, 70, 95). */
+  critThreshold?: number;
   slots: number;
   notes?: string;
 }
@@ -132,6 +134,9 @@ export interface AbilityEntry {
   id: string;
   name: string;
   source: "Raça" | "Classe" | "Subclasse" | "Arquétipo" | "Personalizada";
+  kind?: "Ativa" | "Passiva";
+  costMn?: string;
+  prerequisite?: string;
   description: string;
 }
 

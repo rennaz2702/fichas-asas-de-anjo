@@ -358,6 +358,13 @@ export function computeSkills(
   });
 }
 
+export function getDefaultCritThreshold(level: number): number {
+  if (level >= 95) return 17;
+  if (level >= 70) return 18;
+  if (level >= 30) return 19;
+  return 20;
+}
+
 export function createNewCharacterSheet(params: {
   id: string;
   ownerId: string;
