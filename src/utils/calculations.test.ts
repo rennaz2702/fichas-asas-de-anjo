@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BESTIARY_PRESETS } from "../data/bestiary";
 import {
   ARCHETYPE_ABILITIES_CATALOG,
   ITEM_CATALOG,
@@ -406,6 +407,10 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     expect(silfiano.element).toBe("vento");
     expect(resolveSheetElementDisplay(silfiano)?.label).toBe("Vento");
 
+    const ferroniano = createNewCharacterSheet({ ...baseParams, raceId: "ferroniano" });
+    expect(ferroniano.element).toBe("metal");
+    expect(resolveSheetElementDisplay(ferroniano)?.label).toBe("Metal");
+
     const dragRed = createNewCharacterSheet({
       ...baseParams,
       raceId: "dragoriano",
@@ -424,5 +429,20 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     expect(goldDisplay?.label).toBe("Magma");
     expect(goldDisplay?.isMetallicOrNeutral).toBe(true);
     expect(getInnateRacialElement("humano")).toBeNull();
+  });
+
+  it("validates official Bestiary presets (EP, HP, MN, attributes, and attacks)", () => {
+    expect(BESTIARY_PRESETS.length).toBeGreaterThanOrEqual(50);
+    for (const c of BESTIARY_PRESETS) {
+      expect(c.name.length).toBeGreaterThan(0);
+      expect(c.ep).toBeGreaterThan(0);
+      expect(c.hpMax).toBeGreaterThan(0);
+      expect(c.mnMax).toBeGreaterThanOrEqual(0);
+      expect(c.attacks.length).toBeGreaterThanOrEqual(1);
+    }
+    const nereth = BESTIARY_PRESETS.find((c) => c.name === "Nereth");
+    expect(nereth?.ep).toBe(60);
+    expect(nereth?.hpMax).toBe(130);
+    expect(nereth?.mnMax).toBe(100);
   });
 });
