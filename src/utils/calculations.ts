@@ -370,6 +370,7 @@ const FIXED_RACIAL_ELEMENTS: Record<string, ElementId> = {
   sombriano: "fogo",
   fadineo: "natureza",
   silfiano: "vento",
+  ferroniano: "metal",
 };
 
 const DRAGORIANO_WING_ELEMENT_MAP: Record<

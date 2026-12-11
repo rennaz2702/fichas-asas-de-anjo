@@ -243,6 +243,27 @@ export interface SessionLinkedMember {
   character: CharacterSheet;
 }
 
+export interface GmNpcAttack {
+  id: string;
+  name: string;
+  attackTest: string;
+  damage: string;
+}
+
+export interface GmNpcEntry {
+  id: string;
+  name: string;
+  kind: "Criatura" | "NPC" | "Inimigo";
+  ep: number | null;
+  hpCurrent: number;
+  hpMax: number;
+  mnCurrent: number;
+  mnMax: number;
+  attributes: Record<AttributeKey, number>;
+  attacks: GmNpcAttack[];
+  updatedAt: string;
+}
+
 export type EvermereKingdomId =
   | "pyrosia"
   | "frostguard"

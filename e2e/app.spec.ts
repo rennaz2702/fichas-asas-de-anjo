@@ -92,6 +92,13 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByRole("button", { name: /Criar Sessão/i }).click();
     await expect(page.getByRole("heading", { name: "Mesa E2E Hereforge" })).toBeVisible();
     await expect(page.getByText(/Código: ANJO-/i)).toBeVisible();
+    await page.getByRole("button", { name: /Bestiário & NPCs/i }).click();
+    await page.getByLabel("Criatura do Bestiário").selectOption("nereth");
+    await page.getByRole("button", { name: /Salvar na Lista do Mestre/i }).click();
+    await expect(page.getByRole("heading", { name: "Nereth" })).toBeVisible();
+    await expect(
+      page.locator("article").filter({ hasText: "Nereth" }).getByText("EP 60"),
+    ).toBeVisible();
 
     // 5. Mapa de Evermere + Imagem nítida + Busca + Zoom
     await page.getByRole("button", { name: /Mapa de Evermere/i }).click();
