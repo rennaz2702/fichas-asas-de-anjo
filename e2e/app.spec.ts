@@ -66,6 +66,9 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByText("Eco Inerte (Ruptura Absoluta)")).toBeVisible();
     await expect(page.getByLabel("MN Atual")).toHaveValue("1");
     await expect(page.getByTestId("mn-max-display")).toHaveText(/^1\*?$/);
+    await page.getByLabel("Rolar FOR", { exact: true }).click();
+    await expect(page.getByTestId("dice-roll-panel")).toBeVisible();
+    await expect(page.getByTestId("dice-roll-panel").getByText(/Atributo: FOR/i)).toBeVisible();
     await page.getByRole("button", { name: /Combate/i }).click();
     await expect(page.getByText(/Armas/i).first()).toBeVisible();
     await page.getByRole("button", { name: /Adicionar Arma/i }).click();
