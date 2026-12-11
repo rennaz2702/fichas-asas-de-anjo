@@ -93,9 +93,16 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByRole("heading", { name: "Mesa E2E Hereforge" })).toBeVisible();
     await expect(page.getByText(/Código: ANJO-/i)).toBeVisible();
 
-    // 5. Mapa Vetorial de Evermere + Busca + Zoom
+    // 5. Mapa de Evermere + Imagem nítida + Busca + Zoom
     await page.getByRole("button", { name: /Mapa de Evermere/i }).click();
     await expect(page.getByRole("heading", { name: /Mapa de Evermere/i })).toBeVisible();
+    const mapImg = page.getByAltText("Mapa de Evermere");
+    await expect(mapImg).toBeVisible();
+    const imgLoaded = await mapImg.evaluate(
+      (img: HTMLImageElement) =>
+        img.complete && img.naturalWidth > 0 && img.src.includes("evermere-map.jpg"),
+    );
+    expect(imgLoaded).toBe(true);
     await page.getByPlaceholder(/Buscar cidade ou província/i).fill("Hereforge");
     await page.getByTitle("Aumentar zoom").click();
     await page

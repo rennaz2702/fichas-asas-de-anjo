@@ -18,6 +18,7 @@ import {
   computeAutoMaxHpMn,
   computeDefenses,
   computeInventoryStats,
+  computeLevelVitalsDelta,
   computeMovement,
   computeSkills,
   createNewCharacterSheet,
@@ -158,10 +159,24 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
       subclassId: "campeao",
       attributes: attrs,
     });
-    sheet.level = 10;
-    const synced = syncComputedVitals(sheet);
-    expect(synced.hpMax).toBe(33);
-    expect(synced.mnMax).toBe(25);
+    const delta = computeLevelVitalsDelta(sheet.archetypeId, 1, 10, sheet.attributes);
+    expect(delta).toEqual({ hpDelta: 18, mnDelta: 12 });
+    const leveled = syncComputedVitals({
+      ...sheet,
+      level: 10,
+      hpMax: sheet.hpMax + delta.hpDelta,
+      mnMax: sheet.mnMax + delta.mnDelta,
+    });
+    expect(leveled.hpMax).toBe(33);
+    expect(leveled.mnMax).toBe(25);
+
+    // Changing VIT or MAG without leveling up must NOT retroactively alter hpMax or mnMax
+    const attrChanged = syncComputedVitals({
+      ...leveled,
+      attributes: { ...leveled.attributes, VIT: 10, MAG: 10 },
+    });
+    expect(attrChanged.hpMax).toBe(33);
+    expect(attrChanged.mnMax).toBe(25);
   });
 
   it("keeps Anão 1x/session bonus from unblocking training and supports Clarion/override skills", () => {
