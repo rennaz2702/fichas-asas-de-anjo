@@ -69,10 +69,26 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByLabel("Rolar FOR", { exact: true }).click();
     await expect(page.getByTestId("dice-roll-panel")).toBeVisible();
     await expect(page.getByTestId("dice-roll-panel").getByText(/Atributo: FOR/i)).toBeVisible();
+    await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
+    await expect(page.getByTestId("dice-roll-panel")).toHaveCount(0);
     await page.getByRole("button", { name: /Combate/i }).click();
     await expect(page.getByText(/Armas/i).first()).toBeVisible();
     await page.getByRole("button", { name: /Adicionar Arma/i }).click();
+    await page
+      .locator("div")
+      .filter({ hasText: /^Punhal/ })
+      .getByRole("button")
+      .first()
+      .click();
     await page.getByRole("button", { name: "Fechar" }).click();
+    await page.getByLabel("Rolar ataque Punhal").click();
+    await expect(
+      page.getByTestId("dice-roll-panel").getByRole("button", { name: /Dano Normal/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("dice-roll-panel").getByRole("button", { name: /Dano Crítico/i }),
+    ).toBeVisible();
+    await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
     await page.getByRole("button", { name: /Adicionar Habilidade/i }).click();
     await expect(page.getByText(/Explosão Arcana/i).first()).toBeVisible();
     await expect(page.getByText(/Ativa • 8 MN/i).first()).toBeVisible();
