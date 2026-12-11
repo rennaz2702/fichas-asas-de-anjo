@@ -53,20 +53,20 @@ export function AuthScreen({ onOpenCloudConfig }: AuthScreenProps) {
   };
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col items-center justify-center py-6 md:py-10">
+    <div className="mx-auto flex max-w-4xl flex-col items-center justify-center py-2 sm:py-6 md:py-10">
       <div className="rpg-card grid w-full overflow-hidden md:grid-cols-12">
         {/* Left Emblem Banner */}
         <div
-          className="flex flex-col items-center justify-center p-8 text-center md:col-span-5"
+          className="flex flex-col items-center justify-center border-b p-5 text-center sm:p-8 md:col-span-5 md:border-b-0 md:border-r"
           style={{
             background: "linear-gradient(160deg, var(--accent-soft) 0%, transparent 75%)",
-            borderRight: "1px solid var(--border-subtle)",
+            borderColor: "var(--border-subtle)",
           }}
         >
           <img
             src="./assets/logo-wings.png"
             alt="Asas de Anjo"
-            className="mb-4 h-28 w-28 object-contain drop-shadow-[0_6px_18px_rgba(212,175,55,0.35)]"
+            className="mb-3 h-16 w-16 object-contain drop-shadow-[0_6px_18px_rgba(212,175,55,0.35)] sm:mb-4 sm:h-28 sm:w-28"
           />
           <h1
             className="font-display text-2xl font-bold tracking-wider"
