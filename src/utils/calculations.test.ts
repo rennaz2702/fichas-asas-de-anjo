@@ -24,7 +24,9 @@ import {
   createNewCharacterSheet,
   getAttributeBonusDie,
   getDefaultCritThreshold,
+  getInnateRacialElement,
   getStartingBonuses,
+  resolveSheetElementDisplay,
   syncComputedVitals,
 } from "./calculations";
 
@@ -375,5 +377,52 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     expect(ecoLvl50.mnCurrent).toBe(1);
     expect(ecoLvl50.mnMax).toBe(1);
     expect(ecoLvl50.mnMaxOverride).toBe(1);
+  });
+
+  it("pre-fills innate element from level 1 for Thalmo, Sombriano, Fadíneo, Silfiano, and Dragoriano (including metallic wings)", () => {
+    const baseParams = {
+      id: "char-innate",
+      ownerId: "u1",
+      name: "Inato",
+      matrixId: "soldado",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: { FOR: 2, DES: 1, MAG: 1, VIT: 1, INT: 1, CAR: 1 },
+    };
+
+    const thalmo = createNewCharacterSheet({ ...baseParams, raceId: "thalmo" });
+    expect(thalmo.element).toBe("agua");
+    expect(resolveSheetElementDisplay(thalmo)?.label).toBe("Água");
+
+    const sombriano = createNewCharacterSheet({ ...baseParams, raceId: "sombriano" });
+    expect(sombriano.element).toBe("fogo");
+    expect(resolveSheetElementDisplay(sombriano)?.label).toBe("Fogo");
+
+    const fadineo = createNewCharacterSheet({ ...baseParams, raceId: "fadineo" });
+    expect(fadineo.element).toBe("natureza");
+    expect(resolveSheetElementDisplay(fadineo)?.label).toBe("Natureza");
+
+    const silfiano = createNewCharacterSheet({ ...baseParams, raceId: "silfiano" });
+    expect(silfiano.element).toBe("vento");
+    expect(resolveSheetElementDisplay(silfiano)?.label).toBe("Vento");
+
+    const dragRed = createNewCharacterSheet({
+      ...baseParams,
+      raceId: "dragoriano",
+      wingColor: "Vermelho (Fogo)",
+    });
+    expect(dragRed.element).toBe("fogo");
+    expect(resolveSheetElementDisplay(dragRed)?.label).toBe("Fogo");
+
+    const dragGold = createNewCharacterSheet({
+      ...baseParams,
+      raceId: "dragoriano",
+      wingColor: "Dourado (Magma)",
+    });
+    expect(dragGold.element).toBeNull();
+    const goldDisplay = resolveSheetElementDisplay(dragGold);
+    expect(goldDisplay?.label).toBe("Magma");
+    expect(goldDisplay?.isMetallicOrNeutral).toBe(true);
+    expect(getInnateRacialElement("humano")).toBeNull();
   });
 });

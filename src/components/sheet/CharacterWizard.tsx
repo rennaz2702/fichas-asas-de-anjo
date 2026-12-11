@@ -29,6 +29,7 @@ import {
   createZeroAttributes,
   getAttributeBonusDie,
   getClassById,
+  getInnateRacialElement,
   getRaceById,
   getStartingBonuses,
   getSubclassById,
@@ -380,6 +381,18 @@ export function CharacterWizard({
                   </option>
                 ))}
               </select>
+              {(() => {
+                const dragElem = getInnateRacialElement("dragoriano", wingColor);
+                if (!dragElem) return null;
+                return (
+                  <p className="mt-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Elemento inicial:{" "}
+                    <strong style={{ color: "var(--accent)" }}>{dragElem.label}</strong> — definido
+                    pela cor das asas (inclusive cores metálicas, sem vantagem ou desvantagem contra
+                    elementos da Septarquia).
+                  </p>
+                );
+              })()}
             </div>
           )}
         </div>
