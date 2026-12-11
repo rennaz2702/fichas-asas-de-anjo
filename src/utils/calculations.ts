@@ -301,6 +301,18 @@ export function syncComputedVitals(sheet: CharacterSheet): CharacterSheet {
   return { ...sheet, hpMax, mnMax };
 }
 
+export function applyEcoInerteMana(sheet: CharacterSheet): CharacterSheet {
+  if (sheet.level >= 50 && sheet.element === "ruptura") {
+    return {
+      ...sheet,
+      mnCurrent: 1,
+      mnMax: 1,
+      mnMaxOverride: 1,
+    };
+  }
+  return sheet;
+}
+
 export interface ComputedSkillRow {
   id: SkillId;
   name: string;

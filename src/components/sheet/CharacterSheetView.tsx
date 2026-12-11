@@ -37,12 +37,14 @@ import type {
   AbilityEntry,
   AttributeKey,
   CharacterSheet,
+  ElementId,
   InventoryItem,
   SkillId,
   WeaponEntry,
 } from "../../types/rpg";
 import {
   ATTRIBUTE_ABSOLUTE_MAX,
+  applyEcoInerteMana,
   buildCoreAbilities,
   computeAutoMaxHpMn,
   computeDefenses,
@@ -70,13 +72,22 @@ interface NumericInputProps {
   onCommit: (val: number) => void;
   className?: string;
   title?: string;
+  ariaLabel?: string;
 }
 
 /**
  * Unblocked numeric input: allows clearing/typing multi-digit numbers freely
  * without snapping back to `min` mid-keystroke; clamps cleanly on blur/Enter.
  */
-function NumericInput({ value, min = 0, max, onCommit, className, title }: NumericInputProps) {
+function NumericInput({
+  value,
+  min = 0,
+  max,
+  onCommit,
+  className,
+  title,
+  ariaLabel,
+}: NumericInputProps) {
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
 
@@ -103,6 +114,7 @@ function NumericInput({ value, min = 0, max, onCommit, className, title }: Numer
       inputMode="numeric"
       value={draft}
       title={title}
+      aria-label={ariaLabel}
       onFocus={(e) => {
         setFocused(true);
         e.target.select();
@@ -338,6 +350,25 @@ export function CharacterSheetView({
               >
                 Nível {sheet.level} • {arch.name}
               </span>
+              {sheet.level >= 50 && sheet.element && ELEMENT_INFO[sheet.element] && (
+                <span
+                  className="font-gothic inline-flex items-center gap-1.5 rounded border px-2.5 py-0.5 text-xs font-bold"
+                  style={{
+                    borderColor: ELEMENT_INFO[sheet.element].color,
+                    color: "var(--text-primary)",
+                    backgroundColor: "var(--bg-surface)",
+                  }}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: ELEMENT_INFO[sheet.element].color }}
+                    aria-hidden="true"
+                  />
+                  {sheet.element === "ruptura"
+                    ? "Eco Inerte (Ruptura Absoluta)"
+                    : `Elemento: ${ELEMENT_INFO[sheet.element].name}`}
+                </span>
+              )}
               {allCharacters.length > 1 && !editMode && (
                 <select
                   value={sheet.id}
@@ -366,7 +397,13 @@ export function CharacterSheetView({
             </div>
 
             {editMode ? (
-              <div className="mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5">
+              <div
+                className={
+                  sheet.level >= 50
+                    ? "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
+                    : "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5"
+                }
+              >
                 <div>
                   <label
                     className="block text-[10px] uppercase"
@@ -469,6 +506,54 @@ export function CharacterSheetView({
                     ))}
                   </select>
                 </div>
+                {sheet.level >= 50 && (
+                  <div>
+                    <label
+                      htmlFor="sheet-element-select"
+                      className="block text-[10px] uppercase"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Elemento (Nível 50+)
+                    </label>
+                    <select
+                      id="sheet-element-select"
+                      aria-label="Elemento"
+                      value={sheet.element ?? ""}
+                      onChange={(e) => {
+                        const nextElement = (e.target.value || null) as ElementId | null;
+                        if (
+                          sheet.element === "ruptura" &&
+                          nextElement !== "ruptura" &&
+                          sheet.mnMaxOverride === 1
+                        ) {
+                          updateSheet({
+                            element: nextElement,
+                            mnMaxOverride: null,
+                            mnCurrent: autoMax.mnMax,
+                          });
+                        } else {
+                          updateSheet({ element: nextElement });
+                        }
+                      }}
+                      className="rpg-input w-full !py-1 text-xs"
+                    >
+                      <option value="">Não desperto</option>
+                      <optgroup label="Septarquia Elemental">
+                        <option value="agua">Água</option>
+                        <option value="fogo">Fogo</option>
+                        <option value="gelo">Gelo</option>
+                        <option value="metal">Metal</option>
+                        <option value="natureza">Natureza</option>
+                        <option value="raio">Raio</option>
+                        <option value="vento">Vento</option>
+                      </optgroup>
+                      <optgroup label="Proibido / Condição">
+                        <option value="indizivel">Indizível</option>
+                        <option value="ruptura">Eco Inerte (Ruptura Absoluta)</option>
+                      </optgroup>
+                    </select>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -485,7 +570,15 @@ export function CharacterSheetView({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setEditMode((v) => !v)}
+              onClick={() => {
+                if (editMode) {
+                  const next = applyEcoInerteMana(sheet);
+                  if (next !== sheet) {
+                    onChange(syncComputedVitals(next));
+                  }
+                }
+                setEditMode((v) => !v);
+              }}
               className={
                 editMode
                   ? "rpg-btn-primary flex items-center gap-1.5 text-xs"
@@ -650,6 +743,7 @@ export function CharacterSheetView({
                   min={0}
                   onCommit={(val) => updateSheet({ mnCurrent: val })}
                   className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                  ariaLabel="MN Atual"
                 />
                 <span>/</span>
                 {editMode ? (
@@ -659,9 +753,11 @@ export function CharacterSheetView({
                     onCommit={(val) => updateSheet({ mnMaxOverride: val })}
                     className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
                     title="Editar MN Máximo manualmente"
+                    ariaLabel="MN Máximo"
                   />
                 ) : (
                   <span
+                    data-testid="mn-max-display"
                     className="font-display text-base"
                     title={
                       sheet.mnMaxOverride !== null
