@@ -211,17 +211,15 @@ export const WEAPON_CATALOG: Omit<WeaponEntry, "id">[] = [
 // OFFICIAL EQUIPMENT, ARMORS, SHIELDS, ARROWS & ARTIFACTS
 // ============================================================
 export const ITEM_CATALOG: Omit<InventoryItem, "id" | "quantity">[] = [
-  // 21 Itens Comuns
+  // 17 Itens Comuns
   {
     name: "Mochila de Aventureiro",
     category: "Item",
     slotsEach: 0,
     notes: "Amplia capacidade de inventário (ativa limite Aumentado).",
   },
-  { name: "Poção de Cura Menor", category: "Item", slotsEach: 1, notes: "Recupera 2d6+4 de HP." },
-  { name: "Poção de Cura Maior", category: "Item", slotsEach: 1, notes: "Recupera 4d8+8 de HP." },
-  { name: "Elixir de Mana Menor", category: "Item", slotsEach: 1, notes: "Recupera 2d6+4 de MN." },
-  { name: "Elixir de Mana Maior", category: "Item", slotsEach: 1, notes: "Recupera 4d8+8 de MN." },
+  { name: "Poção de Cura", category: "Item", slotsEach: 1, notes: "Recupera 1d12+2 de HP." },
+  { name: "Elixir de Mana", category: "Item", slotsEach: 1, notes: "Recupera 1d12+2 de MN." },
   {
     name: "Antídoto Universal",
     category: "Item",
@@ -235,22 +233,22 @@ export const ITEM_CATALOG: Omit<InventoryItem, "id" | "quantity">[] = [
     notes: "Necessário para estabilizar aliados Morrendo (+1d Socorro).",
   },
   {
-    name: "Kit de Alquimia Portátil",
+    name: "Kit de Alquimia",
     category: "Item",
     slotsEach: 3,
-    notes: "Permite preparar poções e reagentes em viagem.",
+    notes: "+1d6 em Alquimia. Permite preparar poções e reagentes em viagem.",
   },
   {
     name: "Kit de Ferramentas de Engenharia",
     category: "Item",
     slotsEach: 2,
-    notes: "Chaves, engrenagens e pinças para testes de Engenharia.",
+    notes: "+1d6 em Engenharia de ação. Chaves, engrenagens e pinças.",
   },
   {
-    name: "Gazua / Kit de Ladinagem",
+    name: "Gazua",
     category: "Item",
     slotsEach: 1,
-    notes: "Para abrir fechaduras e desarmar armadilhas.",
+    notes: "+1d6 em Ladinagem. Para abrir fechaduras e desarmar armadilhas.",
   },
   {
     name: "Corda de Cânhamo (15m)",
@@ -259,10 +257,11 @@ export const ITEM_CATALOG: Omit<InventoryItem, "id" | "quantity">[] = [
     notes: "Resistente para escaladas e travessias.",
   },
   {
-    name: "Tocha (conjunto com 3)",
+    name: "Tocha",
     category: "Item",
-    slotsEach: 1,
-    notes: "Ilumina ambientes escuros por 1 hora cada.",
+    slotsEach: 3,
+    notes:
+      "Ilumina ambientes por até 3 cenas consecutivas; uma vez apagada, não acende e precisa gastar outra. Ocupa 3 de espaço e cada unidade utilizada deixa 1 slot vazio no inventário.",
   },
   {
     name: "Lanterna de Óleo",
@@ -293,18 +292,6 @@ export const ITEM_CATALOG: Omit<InventoryItem, "id" | "quantity">[] = [
     category: "Item",
     slotsEach: 1,
     notes: "Auxilia Percepção e Exploração a longa distância.",
-  },
-  {
-    name: "Bússola de Evermere",
-    category: "Item",
-    slotsEach: 1,
-    notes: "Aponta com precisão para os Pilares Elementais.",
-  },
-  {
-    name: "Sinalizador Arcano",
-    category: "Item",
-    slotsEach: 1,
-    notes: "Dispara clarão visível a quilômetros.",
   },
   {
     name: "Bomba de Fumaça",
@@ -380,150 +367,176 @@ export const ITEM_CATALOG: Omit<InventoryItem, "id" | "quantity">[] = [
     notes: "Adicionam +1d6 de dano elemental escolhido.",
   },
 
-  // 24 Artefatos Elementais (3 por elemento da Septarquia + 3 Especiais)
+  // 24 Artefatos Elementais Oficiais (Seção 3.4, pp. 55-59) + 1 Insígnia da Guilda
   {
-    name: "Anel da Maré Serena",
+    name: "Manto da Maré",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Água: +5 RP contra Água e respiração subaquática.",
+    notes:
+      "Água: cria onda que empurra inimigos 3m e concede +1d em resistências à água (Alquimia, Feitiço e Sobrevivência) enquanto vestido.",
   },
   {
-    name: "Cálice de Atlántica",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Água: purifica líquidos e cura +1d6 HP 1x/dia.",
-  },
-  {
-    name: "Tridente de Coral Vivo",
-    category: "Artefato",
-    slotsEach: 3,
-    notes: "Água: +1d em feitiços de Água.",
-  },
-  {
-    name: "Brasa Eterna de Pyrosia",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Fogo: +5 RP contra Fogo e ilumina como tocha.",
-  },
-  {
-    name: "Bracelete de Obsidiana",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Fogo: ataques físicos causam +1d4 de dano ígneo.",
-  },
-  {
-    name: "Amuleto da Pira Real",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Fogo: reduz em 2 MN o custo de feitiços de Fogo.",
-  },
-  {
-    name: "Cristal de Frostguard",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Gelo: +5 RP contra Gelo e imunidade ao frio extremo.",
-  },
-  {
-    name: "Broche da Aurora Boreal",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Gelo: +2 em testes de Fortitude.",
-  },
-  {
-    name: "Pingente de Neve Eterna",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Gelo: desacelera inimigos atingidos por feitiços de Gelo.",
-  },
-  {
-    name: "Relógio de Ferrostoke",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Metal: +1d em testes de Engenharia.",
-  },
-  {
-    name: "Engrenagem de Aço Celeste",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Metal: +5 RP físico contra ataques cortantes.",
-  },
-  {
-    name: "Núcleo de Vapor Compacto",
+    name: "Cajado da Correnteza",
     category: "Artefato",
     slotsEach: 2,
-    notes: "Metal: impulsiona saltos e deslocamento (+2m por 1 cena).",
+    notes:
+      "Água: conjura Muralha de Água (GD 10) sem gasto de MN 1x/combate, protegendo por 2 rodadas.",
   },
   {
-    name: "Semente de Eldenwood",
+    name: "Anel do Oceano Profundo",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Natureza: +5 RP contra Natureza e venenos.",
+    notes: "Água: controla correntes aquáticas em 6m de raio 1x/cena enquanto vestido.",
   },
   {
-    name: "Coroa de Folhas Douradas",
+    name: "Essência da Chama Eterna",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Natureza: +1d em testes de Socorro e Sobrevivência.",
+    notes:
+      "Fogo: cinzas mágicas; ao aplicar em lâmina ou flechas, concede +1d6 de dano de Fogo por 1d3 rodadas.",
   },
   {
-    name: "Cajado de Raiz Ancestral",
-    category: "Artefato",
-    slotsEach: 3,
-    notes: "Natureza: amplifica curas mágicas em +1d6.",
-  },
-  {
-    name: "Bobina de Zephiron",
+    name: "Amuleto da Fornalha",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Raio: +5 RP contra Raio e +1d Reflexos.",
+    notes:
+      "Fogo: permite conjurar fagulhas de bola de fogo causando 1d6+2 de dano de Fogo (1x/dia).",
   },
   {
-    name: "Anel do Relâmpago",
+    name: "Lâmina Vulcânica",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Raio: 1x/combate age primeiro na iniciativa.",
+    notes:
+      "Fogo: adaga de dano 2d6+2 de Fogo (crítico 2x); no crítico, libera erupção de +4d4 de Fogo em 4m.",
   },
   {
-    name: "Prisma de Tempest",
+    name: "Escudo de Gelo Puro",
     category: "Artefato",
     slotsEach: 2,
-    notes: "Raio: armazena até 10 MN extras de reserva.",
+    notes:
+      "Gelo: reduz dano corpo a corpo em -10 RP; com resultado par em 1d4, congela a arma inimiga (-1d dano) por 3 rodadas.",
   },
   {
-    name: "Pena de Silfiano",
+    name: "Arco da Geada",
     category: "Artefato",
-    slotsEach: 1,
-    notes: "Vento: anula dano de queda.",
+    slotsEach: 2,
+    notes:
+      "Gelo: flechas podem congelar membros do alvo (Fortitude GD 18), reduzindo testes do membro em -1d bônus.",
   },
   {
-    name: "Manto de Brocira",
+    name: "Botas da Nevasca",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Vento: +2m de deslocamento e +2 Esquiva.",
+    notes:
+      "Gelo: move-se normalmente em terrenos difíceis cobertos de neve ou gelo enquanto calçadas.",
   },
   {
-    name: "Flauta das Correntes",
+    name: "Martelo da Forja Eterna",
+    category: "Artefato",
+    slotsEach: 2,
+    notes:
+      "Metal: +1d em Violência, 2d6 de dano de Metal (+1d6 contra armaduras de Natureza ou Vento).",
+  },
+  {
+    name: "Escudo de Aço Vivo",
+    category: "Artefato",
+    slotsEach: 2,
+    notes:
+      "Metal: absorve 5 ou 10 de dano contra projéteis/golpes físicos (1d10: 1-5 = 5 RP; 6-10 = 10 RP).",
+  },
+  {
+    name: "Corrente de Prata Fluída",
     category: "Artefato",
     slotsEach: 1,
-    notes: "Vento: +1d em testes de Persuasão e Acrobacia.",
+    notes: "Metal: prende inimigos ou objetos; escapar exige Fortitude GD 22 com -1d de bônus.",
+  },
+  {
+    name: "Cinturão Enraizado",
+    category: "Artefato",
+    slotsEach: 1,
+    notes: "Natureza: concede +2d de modificador de bônus em Fortitude enquanto vestido.",
+  },
+  {
+    name: "Martelo de Rocha Viva",
+    category: "Artefato",
+    slotsEach: 3,
+    notes:
+      "Natureza: 1d10+4 de dano de Natureza (crítico 3x), +1d6 contra Água/Raio e dano triplicado contra estruturas.",
+  },
+  {
+    name: "Botas do Tremor",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Natureza: ao pisar forte (FOR GD 10), cria tremor que derruba inimigos próximos (Fortitude GD 25 com -1d).",
+  },
+  {
+    name: "Bidente do Trovão",
+    category: "Artefato",
+    slotsEach: 2,
+    notes:
+      "Raio: ao lançar, evoca raio que atinge até 3 alvos (3m) por 2d6+6 elétrico; dano base 2d8 (Mira) / 2d6 (Violência), crítico 3x.",
+  },
+  {
+    name: "Amuleto da Tempestade",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Raio: conjura relâmpago direcionado 1x/dia causando 1d8 de dano elétrico sem gasto de MN.",
+  },
+  {
+    name: "Manoplas da Condutância",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Raio: canaliza energia elétrica nos socos, causando +2d4 de dano de Raio em golpes corpo a corpo.",
+  },
+  {
+    name: "Capa dos Ventos Uivantes",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Vento: flutua levemente evitando armadilhas de chão e concede +3m de deslocamento enquanto vestida.",
+  },
+  {
+    name: "Amostra do Vendaval",
+    category: "Artefato",
+    slotsEach: 1,
+    notes: "Vento: despejada em lâmina, ao 3º golpe cria rajada que empurra inimigos a 2,5m.",
+  },
+  {
+    name: "Braceletes da Brisa",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Vento: concedem +2d base de bônus em Reflexos e +2 na DEF de Esquiva enquanto vestidos.",
+  },
+  {
+    name: "Manto do Silêncio",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Indizível: torna o portador indetectável por qualquer feitiço ou artefato enquanto vestido.",
+  },
+  {
+    name: "Orbe da Negação",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Indizível: absorve até 3 feitiços (máx. GD 20) e libera onda de 2d8+2 de dano Indizível.",
+  },
+  {
+    name: "Anel do Vazio",
+    category: "Artefato",
+    slotsEach: 1,
+    notes:
+      "Indizível: cria zona de 9m de raio que nulifica feitiços e artefatos da Septarquia Elemental.",
   },
   {
     name: "Insígnia Asas de Anjo",
     category: "Artefato",
     slotsEach: 0,
     notes: "Símbolo oficial da Guilda em Hereforge; acesso a missões e descontos.",
-  },
-  {
-    name: "Selo do Indizível",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Proibido: +1d em feitiços Indizíveis, porém impõe risco mental.",
-  },
-  {
-    name: "Fragmento de Ruptura",
-    category: "Artefato",
-    slotsEach: 1,
-    notes: "Proibido: amplifica dano crítico em +1d10 1x/sessão.",
   },
 ];
 

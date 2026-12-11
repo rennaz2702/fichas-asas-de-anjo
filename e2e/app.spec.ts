@@ -68,6 +68,10 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByText("Passiva editada via E2E")).toBeVisible();
     await page.getByRole("button", { name: /Inventário/i }).click();
     await expect(page.getByText(/Moedas/i).first()).toBeVisible();
+    await page.getByRole("button", { name: /Adicionar Item/i }).click();
+    await expect(page.getByText(/Poção de Cura/i).first()).toBeVisible();
+    await expect(page.getByText(/Manto da Maré/i).first()).toBeVisible();
+    await page.getByRole("button", { name: "Fechar" }).click();
 
     // 4. Mestre da Sessão + Código ANJO-
     await page.getByRole("button", { name: /Mestre da Sessão/i }).click();
