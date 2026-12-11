@@ -6,11 +6,13 @@ import {
   Check,
   Coins,
   Dices,
+  Download,
   Edit3,
   Flame,
   Heart,
   Minus,
   Plus,
+  Printer,
   RotateCcw,
   Save,
   Shield,
@@ -34,6 +36,7 @@ import {
   NOBLE_HOUSES,
   RACES,
 } from "../../data/rules";
+import { serializeSheetToJson } from "../../services/sheetParser";
 import type {
   AbilityEntry,
   AttributeKey,
@@ -51,7 +54,6 @@ import {
   computeDefenses,
   computeInventoryStats,
   computeLevelVitalsDelta,
-  computeMovement,
   computeSkills,
   getArchetypeById,
   getAttributeBonusDie,
@@ -62,6 +64,7 @@ import {
   getMatrixById,
   getRaceById,
   getSubclassById,
+  resolveEffectiveMovement,
   resolveSheetElementDisplay,
   syncComputedVitals,
 } from "../../utils/calculations";
@@ -163,6 +166,7 @@ interface CharacterSheetViewProps {
   subTab: SheetSubTab;
   onSubTabChange: (tab: SheetSubTab) => void;
   saving: boolean;
+  saveMode?: "supabase" | "local";
   onSwitchCharacter: (sheet: CharacterSheet) => void;
   onChange: (updated: CharacterSheet) => void;
   onSaveNow: (updated: CharacterSheet) => Promise<void>;
@@ -175,6 +179,7 @@ export function CharacterSheetView({
   subTab,
   onSubTabChange,
   saving,
+  saveMode = "local",
   onSwitchCharacter,
   onChange,
   onSaveNow,
@@ -226,8 +231,8 @@ export function CharacterSheetView({
   );
   const invStats = useMemo(() => computeInventoryStats(sheet), [sheet]);
   const movement = useMemo(
-    () => computeMovement(sheet.attributes, sheet.raceId, invStats.isOverloaded),
-    [sheet.attributes, sheet.raceId, invStats.isOverloaded],
+    () => resolveEffectiveMovement(sheet, invStats.isOverloaded),
+    [sheet, invStats.isOverloaded],
   );
   const skillRows = useMemo(
     () => computeSkills(sheet, invStats.isOverloaded),
@@ -247,6 +252,22 @@ export function CharacterSheetView({
     await onSaveNow(syncComputedVitals(sheet));
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 1800);
+  };
+
+  const handleExportJson = () => {
+    const json = serializeSheetToJson(syncComputedVitals(sheet));
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const slug = sheet.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.href = url;
+    a.download = `${slug || "ficha-asas-de-anjo"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const adjustHp = (delta: number) => {
@@ -427,7 +448,7 @@ export function CharacterSheetView({
                     : `Elemento: ${elementDisplay.label}`}
                 </span>
               )}
-              {allCharacters.length > 1 && !editMode && (
+              {allCharacters.length > 1 && (
                 <select
                   value={sheet.id}
                   onChange={(e) => {
@@ -435,7 +456,7 @@ export function CharacterSheetView({
                     if (target) onSwitchCharacter(target);
                   }}
                   aria-label="Trocar de ficha"
-                  className="rpg-input !py-0.5 text-xs"
+                  className="no-print rpg-input !py-0.5 text-xs"
                 >
                   {allCharacters.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -444,6 +465,19 @@ export function CharacterSheetView({
                   ))}
                 </select>
               )}
+              <span
+                className="no-print inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: saving ? "var(--accent-soft)" : "var(--success-soft)",
+                  color: saving ? "var(--accent)" : "var(--success)",
+                }}
+              >
+                {saving
+                  ? "Salvando..."
+                  : saveMode === "supabase"
+                    ? "Salvo na nuvem"
+                    : "Salvo localmente"}
+              </span>
               {invStats.isOverloaded && (
                 <span
                   className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold"
@@ -657,8 +691,8 @@ export function CharacterSheetView({
               }}
               className={
                 editMode
-                  ? "rpg-btn-primary flex items-center gap-1.5 text-xs"
-                  : "rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                  ? "no-print rpg-btn-primary flex items-center gap-1.5 text-xs"
+                  : "no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
               }
             >
               <Edit3 size={14} />
@@ -669,7 +703,7 @@ export function CharacterSheetView({
               type="button"
               onClick={() => void handleManualSave()}
               disabled={saving}
-              className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
             >
               {savedToast ? (
                 <Check size={14} style={{ color: "var(--success)" }} />
@@ -681,8 +715,28 @@ export function CharacterSheetView({
 
             <button
               type="button"
+              onClick={handleExportJson}
+              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              title="Exportar ficha em arquivo .JSON (compatível com reimportação)"
+            >
+              <Download size={14} />
+              <span className="hidden sm:inline">Exportar .JSON</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              title="Imprimir ou salvar ficha em PDF"
+            >
+              <Printer size={14} />
+              <span className="hidden sm:inline">Imprimir</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onCreateNew}
-              className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
             >
               <Plus size={14} />
               Nova Ficha
@@ -690,18 +744,27 @@ export function CharacterSheetView({
           </div>
         </div>
 
-        {editMode && (
+        {editMode ? (
           <div
-            className="mt-3 rounded-md border px-3 py-2 text-xs"
+            className="no-print mt-3 rounded-md border px-3 py-2 text-xs"
             style={{
               borderColor: "var(--border-strong)",
               backgroundColor: "var(--accent-soft)",
               color: "var(--text-primary)",
             }}
           >
-            <strong>Modo de Edição Ativo:</strong> Altere diretamente os{" "}
+            <strong>Modo de Edição Estrutural Ativo:</strong> Altere diretamente os{" "}
             <strong>dados de bônus das perícias</strong>, ajuste <strong>HP e MN máximos</strong>,
             suba de nível (+5 atualiza HP/MN automaticamente) ou modifique atributos, raça e classe.
+          </div>
+        ) : (
+          <div
+            className="no-print mt-3 flex items-center justify-between text-[11px]"
+            style={{ color: "var(--text-muted)" }}
+          >
+            <span className="font-gothic uppercase tracking-wider">
+              Controles Rápidos de Sessão (HP, Mana, Condições & Dados)
+            </span>
           </div>
         )}
 
@@ -944,7 +1007,12 @@ export function CharacterSheetView({
                 className="font-display text-lg font-bold"
                 style={{ color: movement.isOverloaded ? "var(--danger)" : "var(--text-primary)" }}
               >
-                {movement.effective}m
+                {movement.displayText}
+                {movement.isOverridden && (
+                  <span className="ml-1 text-[10px] font-normal" style={{ color: "var(--accent)" }}>
+                    (manual)
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -2334,6 +2402,59 @@ export function CharacterSheetView({
           <h2 className="font-display text-lg font-bold" style={{ color: "var(--accent)" }}>
             Identidade, Linhagem & Personalidade
           </h2>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">Idade</label>
+              <input
+                type="text"
+                value={sheet.bio.age ?? ""}
+                onChange={(e) => updateSheet({ bio: { ...sheet.bio, age: e.target.value } })}
+                placeholder="Ex: 24 anos"
+                className="rpg-input w-full text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">Altura</label>
+              <input
+                type="text"
+                value={sheet.bio.height ?? ""}
+                onChange={(e) => updateSheet({ bio: { ...sheet.bio, height: e.target.value } })}
+                placeholder="Ex: 1,78m"
+                className="rpg-input w-full text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">Origem / Província</label>
+              <input
+                type="text"
+                value={sheet.bio.origin ?? ""}
+                onChange={(e) => updateSheet({ bio: { ...sheet.bio, origin: e.target.value } })}
+                placeholder="Ex: Arvandor, Lynmare..."
+                className="rpg-input w-full text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">RP</label>
+              <input
+                type="text"
+                value={sheet.rp ?? ""}
+                onChange={(e) => updateSheet({ rp: e.target.value })}
+                placeholder="Ex: 12 ou +5 RP"
+                className="rpg-input w-full text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-gothic mb-1 block text-xs uppercase">Elemento</label>
+              <input
+                type="text"
+                readOnly
+                value={elementDisplay?.label ?? "Desperta no Nível 50"}
+                className="rpg-input w-full text-sm opacity-80"
+                title="Definido pela raça inata ou no Modo de Edição ao atingir Nível 50+"
+              />
+            </div>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
