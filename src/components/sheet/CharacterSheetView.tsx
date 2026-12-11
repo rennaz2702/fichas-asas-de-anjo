@@ -49,6 +49,7 @@ import {
   computeAutoMaxHpMn,
   computeDefenses,
   computeInventoryStats,
+  computeLevelVitalsDelta,
   computeMovement,
   computeSkills,
   getArchetypeById,
@@ -73,6 +74,7 @@ interface NumericInputProps {
   className?: string;
   title?: string;
   ariaLabel?: string;
+  commitOnChange?: boolean;
 }
 
 /**
@@ -87,6 +89,7 @@ function NumericInput({
   className,
   title,
   ariaLabel,
+  commitOnChange = true,
 }: NumericInputProps) {
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
@@ -122,7 +125,7 @@ function NumericInput({
       onChange={(e) => {
         const cleaned = e.target.value.replace(/[^0-9]/g, "");
         setDraft(cleaned);
-        if (cleaned !== "") {
+        if (commitOnChange && cleaned !== "") {
           const num = Number(cleaned);
           if (!Number.isNaN(num) && num >= min && (max === undefined || num <= max)) {
             onCommit(num);
@@ -236,15 +239,38 @@ export function CharacterSheetView({
 
   const handleChangeLevel = (nextLevel: number) => {
     const clamped = Math.max(1, Math.min(100, nextLevel));
-    const prevAuto = computeAutoMaxHpMn(sheet.archetypeId, sheet.level, sheet.attributes);
-    const nextAuto = computeAutoMaxHpMn(sheet.archetypeId, clamped, sheet.attributes);
-    const hpDelta = sheet.hpMaxOverride === null ? Math.max(0, nextAuto.hpMax - prevAuto.hpMax) : 0;
-    const mnDelta = sheet.mnMaxOverride === null ? Math.max(0, nextAuto.mnMax - prevAuto.mnMax) : 0;
+    const { hpDelta, mnDelta } = computeLevelVitalsDelta(
+      sheet.archetypeId,
+      sheet.level,
+      clamped,
+      sheet.attributes,
+    );
+    const nextHpMax =
+      sheet.hpMaxOverride === null ? Math.max(1, sheet.hpMax + hpDelta) : sheet.hpMax;
+    const droppingBelowEco =
+      clamped < 50 && sheet.element === "ruptura" && sheet.mnMaxOverride === 1;
+    const restoredMnMax = droppingBelowEco
+      ? computeAutoMaxHpMn(sheet.archetypeId, clamped, sheet.attributes).mnMax
+      : sheet.mnMax;
+    const nextMnMax = droppingBelowEco
+      ? restoredMnMax
+      : sheet.mnMaxOverride === null
+        ? Math.max(0, sheet.mnMax + mnDelta)
+        : sheet.mnMax;
+    const appliedHpDelta = sheet.hpMaxOverride === null ? nextHpMax - sheet.hpMax : 0;
+    const appliedMnDelta = droppingBelowEco
+      ? 0
+      : sheet.mnMaxOverride === null
+        ? nextMnMax - sheet.mnMax
+        : 0;
 
     updateSheet({
       level: clamped,
-      hpCurrent: Math.max(0, sheet.hpCurrent + hpDelta),
-      mnCurrent: Math.max(0, sheet.mnCurrent + mnDelta),
+      hpMax: nextHpMax,
+      mnMax: nextMnMax,
+      mnMaxOverride: droppingBelowEco ? null : sheet.mnMaxOverride,
+      hpCurrent: Math.max(0, sheet.hpCurrent + appliedHpDelta),
+      mnCurrent: droppingBelowEco ? restoredMnMax : Math.max(0, sheet.mnCurrent + appliedMnDelta),
     });
   };
 
@@ -416,6 +442,7 @@ export function CharacterSheetView({
                       value={sheet.level}
                       min={1}
                       max={100}
+                      commitOnChange={false}
                       onCommit={handleChangeLevel}
                       className="rpg-input w-full !py-1 text-xs font-bold"
                     />
@@ -529,6 +556,7 @@ export function CharacterSheetView({
                           updateSheet({
                             element: nextElement,
                             mnMaxOverride: null,
+                            mnMax: autoMax.mnMax,
                             mnCurrent: autoMax.mnMax,
                           });
                         } else {
@@ -705,7 +733,7 @@ export function CharacterSheetView({
                 {editMode && sheet.hpMaxOverride !== null && (
                   <button
                     type="button"
-                    onClick={() => updateSheet({ hpMaxOverride: null })}
+                    onClick={() => updateSheet({ hpMaxOverride: null, hpMax: autoMax.hpMax })}
                     title={`Restaurar automático (${autoMax.hpMax})`}
                     className="rounded px-1.5 py-0.5 text-[10px]"
                     style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
@@ -802,7 +830,7 @@ export function CharacterSheetView({
                 {editMode && sheet.mnMaxOverride !== null && (
                   <button
                     type="button"
-                    onClick={() => updateSheet({ mnMaxOverride: null })}
+                    onClick={() => updateSheet({ mnMaxOverride: null, mnMax: autoMax.mnMax })}
                     title={`Restaurar automático (${autoMax.mnMax})`}
                     className="rounded px-1.5 py-0.5 text-[10px]"
                     style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}

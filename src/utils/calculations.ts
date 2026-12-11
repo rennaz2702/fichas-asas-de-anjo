@@ -281,17 +281,51 @@ export function computeAutoMaxHpMn(
   return { hpMax: hp, mnMax: mn, milestones };
 }
 
+export function computeLevelVitalsDelta(
+  archetypeId: ArchetypeId,
+  fromLevel: number,
+  toLevel: number,
+  attributes: Record<AttributeKey, number>,
+): { hpDelta: number; mnDelta: number } {
+  const fromClamped = Math.max(1, Math.min(100, Math.floor(fromLevel)));
+  const toClamped = Math.max(1, Math.min(100, Math.floor(toLevel)));
+  if (fromClamped === toClamped) return { hpDelta: 0, mnDelta: 0 };
+
+  const arch = getArchetypeById(archetypeId);
+  const low = Math.min(fromClamped, toClamped);
+  const high = Math.max(fromClamped, toClamped);
+  const sign = toClamped > fromClamped ? 1 : -1;
+
+  let hpDelta = 0;
+  let mnDelta = 0;
+
+  for (let lvl = 5; lvl <= high; lvl += 5) {
+    if (lvl <= low) continue;
+    if (lvl <= 70) {
+      hpDelta += arch.hpGainLow + attributes.VIT;
+      mnDelta += arch.mnGainLow + attributes.MAG;
+    } else if (lvl < 100) {
+      hpDelta += arch.hpGainMid + attributes.VIT;
+      mnDelta += arch.mnGainMid + attributes.MAG;
+    } else {
+      hpDelta += arch.hpGainMax + attributes.VIT;
+      mnDelta += arch.mnGainMax + attributes.MAG;
+    }
+  }
+
+  return { hpDelta: hpDelta * sign, mnDelta: mnDelta * sign };
+}
+
 export function getEffectiveMaxHpMn(sheet: CharacterSheet): { hpMax: number; mnMax: number } {
-  const auto = computeAutoMaxHpMn(sheet.archetypeId, sheet.level, sheet.attributes);
   return {
     hpMax:
       sheet.hpMaxOverride !== null && sheet.hpMaxOverride !== undefined
         ? sheet.hpMaxOverride
-        : auto.hpMax,
+        : sheet.hpMax,
     mnMax:
       sheet.mnMaxOverride !== null && sheet.mnMaxOverride !== undefined
         ? sheet.mnMaxOverride
-        : auto.mnMax,
+        : sheet.mnMax,
   };
 }
 

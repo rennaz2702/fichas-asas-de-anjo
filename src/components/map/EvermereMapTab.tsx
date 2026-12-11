@@ -229,7 +229,7 @@ export function EvermereMapTab() {
             className="font-gothic text-[11px] uppercase tracking-widest"
             style={{ color: "var(--accent)" }}
           >
-            Mapa Vetorial • Províncias de Evermere
+            Mapa Interativo • Províncias de Evermere
           </p>
           <h1 className="font-display text-xl font-bold">Mapa de Evermere</h1>
           <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
@@ -407,10 +407,10 @@ export function EvermereMapTab() {
                 transition: dragging || isPinching ? "none" : "transform 0.14s ease-out",
               }}
             >
-              {/* Crisp 100% Vector SVG generated via ImageMagick + vtracer */}
+              {/* High-definition Evermere map image */}
               <img
-                src="./assets/evermere-vector.svg"
-                alt="Mapa Vetorial de Evermere"
+                src="./assets/evermere-map.jpg"
+                alt="Mapa de Evermere"
                 draggable={false}
                 className="block w-full rounded-md shadow-xl"
               />
