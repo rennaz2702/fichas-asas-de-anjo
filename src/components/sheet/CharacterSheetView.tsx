@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   Coins,
+  Dices,
   Edit3,
   Flame,
   Heart,
@@ -64,6 +65,14 @@ import {
   resolveSheetElementDisplay,
   syncComputedVitals,
 } from "../../utils/calculations";
+import {
+  type DiceRollResult,
+  parseCritMultiplier,
+  rollAttributeTest,
+  rollSkillTest,
+  rollWeaponAttack,
+  rollWeaponDamage,
+} from "../../utils/diceRoller";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
 
 export type SheetSubTab = "geral" | "combate" | "inventario" | "historia";
@@ -177,7 +186,12 @@ export function CharacterSheetView({
   const [weaponDraft, setWeaponDraft] = useState<WeaponEntry | null>(null);
   const [editingAbilityId, setEditingAbilityId] = useState<string | null>(null);
   const [abilityDraft, setAbilityDraft] = useState<AbilityEntry | null>(null);
+  const [rollHistory, setRollHistory] = useState<DiceRollResult[]>([]);
   const defaultCritThreshold = getDefaultCritThreshold(sheet.level);
+
+  const pushRoll = (res: DiceRollResult) => {
+    setRollHistory((prev) => [res, ...prev].slice(0, 10));
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset inline editors whenever switching character sheets
   useEffect(() => {
@@ -185,6 +199,7 @@ export function CharacterSheetView({
     setWeaponDraft(null);
     setEditingAbilityId(null);
     setAbilityDraft(null);
+    setRollHistory([]);
   }, [sheet.id]);
   const [skillFilter, setSkillFilter] = useState<AttributeKey | "ALL">("ALL");
   const [savedToast, setSavedToast] = useState(false);
@@ -933,6 +948,146 @@ export function CharacterSheetView({
         </div>
       </section>
 
+      {/* Virtual Dice Roll Result & History */}
+      {rollHistory.length > 0 &&
+        (() => {
+          const latest = rollHistory[0];
+          const critWeapon =
+            latest.isCrit && latest.weaponId
+              ? sheet.weapons.find((w) => w.id === latest.weaponId)
+              : undefined;
+          return (
+            <section
+              aria-live="polite"
+              data-testid="dice-roll-panel"
+              className="rpg-card space-y-2.5 p-4"
+              style={{
+                borderColor: latest.isCrit
+                  ? "var(--success)"
+                  : latest.isFumble
+                    ? "var(--danger)"
+                    : "var(--border-strong)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Dices size={18} style={{ color: "var(--accent)" }} aria-hidden="true" />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-sm font-bold">{latest.label}</span>
+                      <span
+                        className="rounded px-2 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: "var(--bg-input)",
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        {latest.formula}
+                      </span>
+                      {latest.isCrit && (
+                        <span
+                          className="rounded px-2 py-0.5 text-[11px] font-bold"
+                          style={{
+                            backgroundColor: "var(--success-soft)",
+                            color: "var(--success)",
+                          }}
+                        >
+                          CRÍTICO!
+                        </span>
+                      )}
+                      {latest.isFumble && (
+                        <span
+                          className="rounded px-2 py-0.5 text-[11px] font-bold"
+                          style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
+                        >
+                          FALHA CRÍTICA (1)
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className="mt-1 flex flex-wrap items-center gap-1.5 text-xs"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {latest.terms.map((t, idx) => (
+                        <span
+                          key={`${latest.id}-t-${idx}`}
+                          className="rounded px-1.5 py-0.5 text-[11px]"
+                          style={{ backgroundColor: "var(--bg-surface)" }}
+                        >
+                          {t.sign < 0 ? "-" : idx > 0 ? "+" : ""}
+                          {t.count}d{t.sides}: [{t.rolls.join(", ")}]
+                        </span>
+                      ))}
+                      {latest.flatModifier !== 0 && (
+                        <span
+                          className="rounded px-1.5 py-0.5 text-[11px]"
+                          style={{ backgroundColor: "var(--bg-surface)" }}
+                        >
+                          {latest.flatModifier > 0
+                            ? `+${latest.flatModifier}`
+                            : latest.flatModifier}
+                        </span>
+                      )}
+                      {latest.note && (
+                        <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          • {latest.note}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {critWeapon && (
+                    <button
+                      type="button"
+                      onClick={() => pushRoll(rollWeaponDamage(critWeapon, true))}
+                      className="rpg-btn-primary !px-2.5 !py-1 text-xs"
+                    >
+                      Rolar Dano Crítico ({parseCritMultiplier(critWeapon.crit)}x)
+                    </button>
+                  )}
+                  <div
+                    className="font-display rounded-md border px-3 py-1 text-xl font-bold"
+                    style={{
+                      borderColor: "var(--accent)",
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent)",
+                    }}
+                  >
+                    {latest.terms.length === 0 && latest.flatModifier === 0 ? "—" : latest.total}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRollHistory([])}
+                    title="Limpar histórico de rolagens"
+                    className="rpg-btn-secondary !px-2 !py-1 text-[11px]"
+                  >
+                    Limpar
+                  </button>
+                </div>
+              </div>
+
+              {rollHistory.length > 1 && (
+                <div
+                  className="flex flex-wrap gap-1.5 border-t pt-2 text-[11px]"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  {rollHistory.slice(1).map((item) => (
+                    <span
+                      key={item.id}
+                      className="rounded px-2 py-0.5"
+                      style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-muted)" }}
+                    >
+                      {item.label}: <strong>{item.total}</strong> ({item.formula})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
+
       {/* Sub-Navigation inside Sheet */}
       <div className="flex flex-wrap gap-2">
         {(
@@ -1035,6 +1190,14 @@ export function CharacterSheetView({
                       >
                         Bônus: <strong>{getAttributeBonusDie(val)}</strong>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => pushRoll(rollAttributeTest(attr.key, attr.name, val))}
+                        aria-label={`Rolar ${attr.key}`}
+                        className="rpg-btn-secondary mt-2 flex w-full items-center justify-center gap-1 !py-1 text-[11px]"
+                      >
+                        <Dices size={12} /> 1d20{val >= 0 ? `+${val}` : val}
+                      </button>
                     </div>
                   );
                 })}
@@ -1189,28 +1352,44 @@ export function CharacterSheetView({
                         )}
                       </>
                     ) : (
-                      <span
-                        className="font-display rounded px-2.5 py-0.5 text-xs font-bold"
-                        title={
-                          row.blockedByTraining
-                            ? "Bloqueada: requer ao menos 1d4 para realizar o teste"
-                            : undefined
-                        }
-                        style={{
-                          backgroundColor: row.blockedByTraining
-                            ? "var(--hp-soft)"
-                            : row.manualOverride
-                              ? "var(--accent-soft)"
-                              : "var(--bg-input)",
-                          color: row.blockedByTraining
-                            ? "var(--danger)"
-                            : row.manualOverride
-                              ? "var(--accent)"
-                              : "var(--text-primary)",
-                        }}
-                      >
-                        {row.displayDice}
-                      </span>
+                      <>
+                        <span
+                          className="font-display rounded px-2.5 py-0.5 text-xs font-bold"
+                          title={
+                            row.blockedByTraining
+                              ? "Bloqueada: requer ao menos 1d4 para realizar o teste"
+                              : undefined
+                          }
+                          style={{
+                            backgroundColor: row.blockedByTraining
+                              ? "var(--hp-soft)"
+                              : row.manualOverride
+                                ? "var(--accent-soft)"
+                                : "var(--bg-input)",
+                            color: row.blockedByTraining
+                              ? "var(--danger)"
+                              : row.manualOverride
+                                ? "var(--accent)"
+                                : "var(--text-primary)",
+                          }}
+                        >
+                          {row.displayDice}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={row.blockedByTraining}
+                          onClick={() => pushRoll(rollSkillTest(row))}
+                          aria-label={`Rolar ${row.name}`}
+                          title={
+                            row.blockedByTraining
+                              ? "Requer mínimo 1d4 para testar esta perícia"
+                              : `Rolar teste de ${row.name}`
+                          }
+                          className="rpg-btn-secondary flex items-center gap-1 !px-2 !py-0.5 text-[11px] disabled:opacity-40"
+                        >
+                          <Dices size={12} /> Rolar
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -1426,6 +1605,35 @@ export function CharacterSheetView({
                             {w.notes}
                           </p>
                         )}
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              pushRoll(rollWeaponAttack(w, skillRows, defaultCritThreshold))
+                            }
+                            aria-label={`Rolar ataque ${w.name}`}
+                            className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
+                          >
+                            <Dices size={12} /> Ataque
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => pushRoll(rollWeaponDamage(w, false))}
+                            aria-label={`Rolar dano ${w.name}`}
+                            className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
+                          >
+                            <Swords size={12} /> Dano
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => pushRoll(rollWeaponDamage(w, true))}
+                            aria-label={`Rolar dano crítico ${w.name}`}
+                            className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
+                            style={{ color: "var(--accent)" }}
+                          >
+                            <Flame size={12} /> Crítico ({parseCritMultiplier(w.crit)}x)
+                          </button>
+                        </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button
