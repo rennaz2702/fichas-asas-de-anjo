@@ -44,6 +44,20 @@ export function getArchetypeById(id: ArchetypeId) {
   return ARCHETYPES[id] ?? ARCHETYPES.pugnadores;
 }
 
+function parseNamedFeature(
+  raw: string,
+  fallbackName: string,
+): { name: string; description: string } {
+  const colonIdx = raw.indexOf(":");
+  if (colonIdx > 0) {
+    return {
+      name: raw.slice(0, colonIdx).trim(),
+      description: raw.slice(colonIdx + 1).trim(),
+    };
+  }
+  return { name: fallbackName, description: raw.trim() };
+}
+
 export function buildCoreAbilities(
   raceId: string,
   classId: string,
@@ -56,22 +70,31 @@ export function buildCoreAbilities(
   return [
     ...race.traits.map((t, i) => ({
       id: `race-${race.id}-${i}`,
-      name: `Traço Racial (${race.name})`,
+      name: i === 0 ? `Atributo Racial (${race.name})` : `Passiva Racial (${race.name})`,
       source: "Raça" as const,
+      kind: "Passiva" as const,
       description: t,
     })),
-    ...cls.features.map((f, i) => ({
-      id: `class-${cls.id}-${i}`,
-      name: f.split(":")[0] || `Habilidade (${cls.name})`,
-      source: "Classe" as const,
-      description: f,
-    })),
-    ...sub.features.map((f, i) => ({
-      id: `sub-${sub.id}-${i}`,
-      name: f,
-      source: "Subclasse" as const,
-      description: `${sub.description} (Subclasse ${sub.name} de ${cls.name}).`,
-    })),
+    ...cls.features.map((f, i) => {
+      const parsed = parseNamedFeature(f, `Habilidade (${cls.name})`);
+      return {
+        id: `class-${cls.id}-${i}`,
+        name: parsed.name,
+        source: "Classe" as const,
+        kind: "Passiva" as const,
+        description: parsed.description,
+      };
+    }),
+    ...sub.features.map((f, i) => {
+      const parsed = parseNamedFeature(f, f);
+      return {
+        id: `sub-${sub.id}-${i}`,
+        name: parsed.name,
+        source: "Subclasse" as const,
+        kind: "Passiva" as const,
+        description: parsed.description,
+      };
+    }),
   ];
 }
 

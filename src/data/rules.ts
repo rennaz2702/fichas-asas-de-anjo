@@ -144,7 +144,7 @@ export const RACES: RaceDef[] = [
     summary: "Versáteis e determinados, adaptam-se a qualquer reino de Evermere.",
     traits: [
       "+1 CAR",
-      "Se possuir 3 atributos com o mesmo valor na criação, ganha +1 ponto livre extra.",
+      "Caso tenha 3 atributos equilibrados em quantidade de pontos, recebe +1 ponto para distribuir. Ocorre uma vez a cada nível de atributo, se for o caso.",
     ],
   },
   {
@@ -155,7 +155,7 @@ export const RACES: RaceDef[] = [
     summary: "Longevos e precisos, combinam intelecto aguçado com graça em combate.",
     traits: [
       "+1 DES",
-      "Passiva Élfica: quando INT for maior que 6, soma metade de INT (arredondado para baixo) à Esquiva e ao Bloqueio.",
+      "Com mais de 6 pontos em INT, o personagem soma metade dos pontos em suas outras defesas de Esquiva e Bloqueio também.",
     ],
   },
   {
@@ -164,7 +164,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "INT",
     baseMovement: 6,
     summary: "Mestres da forja, engenharia e resistência inabalável.",
-    traits: ["+1 INT", "Recebe +1d em testes de Engenharia 1 vez por sessão."],
+    traits: ["+1 INT", "Rola um teste de Engenharia com +1d base de bônus, 1x por sessão."],
     skillBonuses: { engenharia_acao: "+1d (1x/sessão)", engenharia_intencao: "+1d (1x/sessão)" },
   },
   {
@@ -175,7 +175,7 @@ export const RACES: RaceDef[] = [
     summary: "Descendentes dracônicos alados cuja cor de asa define sua afinidade elemental.",
     traits: [
       "+1 FOR",
-      "Sopro / Golpe Elemental (1d10+2 de dano elemental sem gastar MN, teste de Feitiço), guiado pela cor da asa.",
+      "Adquire um golpe elemental segundo o seu elemento de afinidade, sem gasto de MN, teste com Feitiço, causa 1d10+2 de dano, nomeado pelo jogador.",
     ],
     hasWingColor: true,
   },
@@ -185,7 +185,10 @@ export const RACES: RaceDef[] = [
     bonusAttr: "INT",
     baseMovement: 9,
     summary: "Eruditos de mente cristalina com notável aptidão analítica.",
-    traits: ["+1 INT", "Recebe +1d6 em todas as perícias baseadas em INT."],
+    traits: [
+      "+1 INT",
+      "Recebe +1d6 de modificador de bônus nas perícias baseadas em Inteligência (INT).",
+    ],
     attrSkillBonuses: { INT: "+1d6" },
   },
   {
@@ -194,10 +197,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "MAG",
     baseMovement: 6,
     summary: "Pequenos seres ligados às florestas e fluxos primordiais da Natureza.",
-    traits: [
-      "+1 MAG",
-      "Recebe +10 de Redução de Penalidade/Resistência (RP) contra dano de Natureza.",
-    ],
+    traits: ["+1 MAG", "Recebe +10 RP contra feitiços de Natureza (alquimia e feitiços)."],
   },
   {
     id: "silfiano",
@@ -205,7 +205,10 @@ export const RACES: RaceDef[] = [
     bonusAttr: "DES",
     baseMovement: 12,
     summary: "Leves como a brisa de Brocira, capazes de alçar voo breve em combate.",
-    traits: ["+1 DES", "Pode voar 1d10+2 metros como ação livre, 1 vez por combate."],
+    traits: [
+      "+1 DES",
+      "Pode voar por 1d10+2 metros em um combate como ação livre. Uma vez por combate.",
+    ],
   },
   {
     id: "ferroniano",
@@ -213,7 +216,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "VIT",
     baseMovement: 12,
     summary: "Forjados em disciplina férrea e constituição metálica de Ferrostoke.",
-    traits: ["+1 VIT", "Recebe +1d base em todos os testes de Fortitude."],
+    traits: ["+1 VIT", "Recebe +1d base de bônus em Fortitude."],
     skillBonuses: { fortitude: "+1d" },
   },
   {
@@ -224,7 +227,7 @@ export const RACES: RaceDef[] = [
     summary: "Colossos musculosos de punhos devastadores.",
     traits: [
       "+1 FOR",
-      "Ataque desarmado (Soco Colossal) causa 1d12 de impacto, escalando conforme o nível.",
+      "O dano base do seu soco é 1d12, diferente das outras raças. Esse dano aumenta conforme os níveis passam: 1d12 (Lvl. 5); 2d12 (Lvl. 25); 3d12 (Lvl. 50); 4d12 (Lvl. 75); 5d12 (Lvl. 99).",
     ],
   },
   {
@@ -233,7 +236,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "DES",
     baseMovement: 12,
     summary: "Felinos ágeis de passos silenciosos e reflexos felinos.",
-    traits: ["+1 DES", "Recebe +1d base em todos os testes de Furtividade."],
+    traits: ["+1 DES", "Recebe +1d base de modificador em Furtividade."],
     skillBonuses: { furtividade: "+1d" },
   },
   {
@@ -242,7 +245,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "MAG",
     baseMovement: 9,
     summary: "Habitantes anfíbios ligados às correntes de Atlántica.",
-    traits: ["+1 MAG", "Deslocamento dobrado enquanto estiver submerso na água."],
+    traits: ["+1 MAG", "Deslocamento é dobrado quando submerso na água."],
   },
   {
     id: "centauro",
@@ -250,7 +253,10 @@ export const RACES: RaceDef[] = [
     bonusAttr: "VIT",
     baseMovement: 12,
     summary: "Nobres cavaleiros naturais das planícies abertas.",
-    traits: ["+1 VIT", "Pode ativar galope por 1d6 rodadas recebendo +1 em DES ou VIT."],
+    traits: [
+      "+1 VIT",
+      "Durante o combate, rola 1d6; de acordo com o valor, resultará no total de rodadas com bônus de +1 em DES ou VIT, à escolha do usuário.",
+    ],
   },
   {
     id: "sombriano",
@@ -258,7 +264,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "MAG",
     baseMovement: 9,
     summary: "Nascidos entre cinzas e sombras, imunes ao calor abrasador.",
-    traits: ["+1 MAG", "Recebe +10 RP contra efeitos de queimadura e fogo intenso."],
+    traits: ["+1 MAG", "+10 RP contra danos de queimadura (alquimia ou feitiços)."],
   },
   {
     id: "satiro",
@@ -266,7 +272,10 @@ export const RACES: RaceDef[] = [
     bonusAttr: "CAR",
     baseMovement: 9,
     summary: "Espíritos festivos e persuasivos de língua afiada.",
-    traits: ["+1 CAR", "Recebe +1d no primeiro teste de CAR em qualquer cena de diálogo."],
+    traits: [
+      "+1 CAR",
+      "Durante um diálogo, no primeiro teste da cena envolvendo Carisma (CAR), recebe +1d base de modificador de bônus na perícia do teste.",
+    ],
   },
   {
     id: "skalvin",
@@ -274,7 +283,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "INT",
     baseMovement: 6,
     summary: "Inventores engenhosos das oficinas de engrenagens e vapor.",
-    traits: ["+1 INT", "Recebe +2d em testes de Engenharia."],
+    traits: ["+1 INT", "Recebe +2d base do modificador de bônus em Engenharia."],
     skillBonuses: { engenharia_acao: "+2d", engenharia_intencao: "+2d" },
   },
   {
@@ -283,7 +292,7 @@ export const RACES: RaceDef[] = [
     bonusAttr: "VIT",
     baseMovement: 9,
     summary: "Escamosos resistentes com regeneração rápida após a batalha.",
-    traits: ["+1 VIT", "Recupera 1d6+4 de HP automaticamente ao final de cada combate."],
+    traits: ["+1 VIT", "A cada fim de cena de combate, recupera 1d6+4 em HP."],
   },
   {
     id: "lobariano",
@@ -293,7 +302,7 @@ export const RACES: RaceDef[] = [
     summary: "Guardiões lupinos leais à matilha e veteranos de guerra.",
     traits: [
       "+1 VIT",
-      "Acima de 50 anos de idade: uivo veterano concede +1d de dano ao grupo por 1d4 rodadas.",
+      "Se tem acima de 50 anos, eleva a confiança do grupo, aumentando em +1d base de dano de todas as armas por 1d4 rodadas. Uma vez por combate.",
     ],
   },
   {
@@ -302,7 +311,10 @@ export const RACES: RaceDef[] = [
     bonusAttr: "FOR",
     baseMovement: 12,
     summary: "Caçadores selvagens de fúria instintiva e vigor implacável.",
-    traits: ["+1 FOR", "Pode re-rolar o primeiro teste de Violência do combate até 2 vezes."],
+    traits: [
+      "+1 FOR",
+      "No primeiro teste de Violência, pode rolar até duas vezes novamente caso o teste falhe.",
+    ],
   },
 ];
 
@@ -457,21 +469,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "FOR",
     description: "Mestre versátil das armas e disciplina de batalha.",
-    features: ["Indomável: mantém o ímpeto mesmo sob pressão extrema em combate."],
+    features: [
+      "Indomável: Uma vez por combate, pode rolar novamente um teste de ataque fracassado.",
+    ],
     subclasses: [
       {
         id: "campeao",
         name: "Campeão",
         bonusAttr: "FOR",
         description: "Foco absoluto em impacto brutal.",
-        features: ["Golpe Avassalador"],
+        features: [
+          "Golpe Avassalador: Quando acerta um golpe físico crítico, o dano de sua arma aumenta em +1d base por 1d3 rodadas. Limite de +3d base por combate.",
+        ],
       },
       {
         id: "runico",
         name: "Rúnico",
         bonusAttr: "MAG",
         description: "Grava runas elementais em suas armas.",
-        features: ["Marca Rúnica"],
+        features: [
+          "Marca Rúnica: Golpes físicos críticos aplicam uma runa do elemento do usuário (ou de escolha do mestre) no inimigo, acumulando até três marcas, e quando acertado por um quarto golpe crítico, a marca explode, causando 1d6 de dano elemental por marca adicionada.",
+        ],
       },
     ],
   },
@@ -481,21 +499,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "VIT",
     description: "Combatente movido por fúria primal e resistência feroz.",
-    features: ["Berserk: entra em estado de fúria que amplia força e resistência."],
+    features: [
+      "Berserk: Quando perde metade do seu HP durante um combate, recebe +1d de dano físico até o fim do combate.",
+    ],
     subclasses: [
       {
         id: "besta",
         name: "Besta",
         bonusAttr: "VIT",
         description: "Ferocidade indomável em combate corporal.",
-        features: ["Fúria Incontrolável"],
+        features: [
+          "Fúria Incontrolável: Se atingir 1/4 do seu HP atual em um combate, recebe +2d de dano físico até o fim do combate.",
+        ],
       },
       {
         id: "xama",
         name: "Xamã",
         bonusAttr: "MAG",
         description: "Canaliza espíritos elementais na batalha.",
-        features: ["Espírito da Tempestade"],
+        features: [
+          "Espírito da Tempestade: Se atingir 1/4 do seu HP atual em combate, invoca tempestades elementais ao seu redor, causando 2d6 de dano a cada 1d3 rodadas.",
+        ],
       },
     ],
   },
@@ -505,21 +529,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "CAR",
     description: "Defensor honrado de postura imponente no campo de guerra.",
-    features: ["Presença Real: inspira aliados e impõe respeito aos inimigos."],
+    features: [
+      "Presença Real: Pode realizar um teste de Carisma GD 15 para ter +1d base de modificador de bônus em perícias de combate, como Feitiço, Fortitude, Mira, Reflexos e Violência.",
+    ],
     subclasses: [
       {
         id: "guardiao",
         name: "Guardião",
         bonusAttr: "VIT",
         description: "Baluarte defensivo impenetrável.",
-        features: ["Muralha Imbatível"],
+        features: [
+          "Muralha Imbatível: Quando utiliza um escudo, além do RP base do item, concede +10 RP contra elementos para até 3 aliados durante um combate, por uma cena inteira.",
+        ],
       },
       {
         id: "mistico",
         name: "Místico",
         bonusAttr: "CAR",
         description: "Irradia proteção arcana aos companheiros.",
-        features: ["Aura Protetora"],
+        features: [
+          "Aura Protetora: Quando conjura um feitiço de defesa, restaura a MN de até 3 aliados em 2d6+2.",
+        ],
       },
     ],
   },
@@ -529,21 +559,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "DES",
     description: "Artista marcial de equilíbrio perfeito entre velocidade e espírito.",
-    features: ["Mente e Corpo: harmonia que potencializa golpes ágeis e defesa."],
+    features: [
+      "Mente e Corpo: Recebe +1d base de Coragem e Fortitude para resistir a feitiços que afetam a mente ou o corpo, como ilusões.",
+    ],
     subclasses: [
       {
         id: "dragao",
         name: "Dragão",
         bonusAttr: "DES",
         description: "Sequências fulminantes de golpes.",
-        features: ["Golpes Acelerados"],
+        features: [
+          "Golpes Acelerados: Assim que acerta um golpe físico, recebe +1 ataque no próximo turno, acumulando até 3 ataques por combate.",
+        ],
       },
       {
         id: "ventuoso",
         name: "Ventuoso",
         bonusAttr: "INT",
         description: "Domina o fluxo de ar e posicionamento.",
-        features: ["Corrente Ascendente"],
+        features: [
+          "Corrente Ascendente: Sempre que usa um feitiço, sua próxima reação, seja para Esquiva ou Bloqueio, aumenta em +3, não acumulativa.",
+        ],
       },
     ],
   },
@@ -553,21 +589,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "MAG",
     description: "Campeão sagrado que une aço, juramento e poder divino.",
-    features: ["Aura Sagrada: emana bênção protetora ao redor de si e aliados."],
+    features: [
+      "Aura Sagrada: Aliados próximos recebem +5 RP a efeitos negativos (veneno, queimadura, etc.) enquanto estiverem em até 5m de raio do Paladino.",
+    ],
     subclasses: [
       {
         id: "defensor",
         name: "Defensor",
         bonusAttr: "VIT",
         description: "Protetor radiante da vanguarda.",
-        features: ["Resplendor da Justiça"],
+        features: [
+          "Resplendor da Justiça: Ao bloquear um golpe, absorve 1/4 do dano para seu HP, restaurando sua saúde enquanto apanha.",
+        ],
       },
       {
         id: "cruzado",
         name: "Cruzado",
         bonusAttr: "MAG",
         description: "Executor implacável de golpes luminosos.",
-        features: ["Golpe da Luz"],
+        features: [
+          "Golpe da Luz: Cada vez que acerta um golpe crítico fisicamente, sua arma acumula energia, até 3 vezes. No 4º golpe crítico, causa dano somado aos dados anteriores, liberando um feixe de luz mortal.",
+        ],
       },
     ],
   },
@@ -577,21 +619,25 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "FOR",
     description: "Duelista de arena focado em espetáculo, pressão e golpes letais.",
-    features: ["Golpe Cerimonial: golpe preciso que dita o ritmo do duelo."],
+    features: ["Golpe Cerimonial: O primeiro ataque físico de cada combate causa dano crítico."],
     subclasses: [
       {
         id: "carrasco",
         name: "Carrasco",
         bonusAttr: "FOR",
         description: "Sequência implacável de finalização.",
-        features: ["Quatro Golpes Mortais"],
+        features: [
+          "Quatro Golpes Mortais: Após acertar quatro golpes físicos durante o combate, diminui sua margem de crítico em -5, e se acertar um golpe crítico após isso, multiplica em +1 nível seu multiplicador de crítico (ex.: 3x sobe para 4x).",
+        ],
       },
       {
         id: "sanguineo",
         name: "Sanguíneo",
         bonusAttr: "MAG",
         description: "Drena vitalidade ao ferir o oponente.",
-        features: ["Ataque Vampírico"],
+        features: [
+          "Ataque Vampírico: Caso acerte um golpe físico crítico, recupera em HP a metade do dano causado. Se der o dano final no oponente, finalizando-o, e for crítico, cura em HP o dano completo.",
+        ],
       },
     ],
   },
@@ -601,21 +647,25 @@ export const CLASSES: ClassDef[] = [
     archetype: "pugnadores",
     bonusAttr: "DES",
     description: "Espadachim disciplinado cuja lâmina corta antes mesmo do piscar.",
-    features: ["Kiai: foco absoluto que eleva a precisão do corte."],
+    features: ["Kiai: Aumenta o seu bônus de ataque em +1d base, uma vez a cada três rodadas."],
     subclasses: [
       {
         id: "honrado",
         name: "Honrado",
         bonusAttr: "DES",
         description: "Mestre da técnica impecável.",
-        features: ["Acerto Garantido"],
+        features: [
+          "Acerto Garantido: Sempre que acerta um golpe físico crítico, sua margem de crítico diminui em -1, acumulando até -7; caso chegue a -7, teste de Fortitude GD 22 permite acumular até -10.",
+        ],
       },
       {
         id: "espiritual",
         name: "Espiritual",
         bonusAttr: "MAG",
         description: "Imbui a lâmina com energia espiritual.",
-        features: ["Corte Espiritual"],
+        features: [
+          "Corte Espiritual: Todo golpe físico que acerta acumula 1 ponto; ao atingir 5 pontos, o 6º golpe é um crítico garantido que corta todos os inimigos a até 5m na linha do golpe.",
+        ],
       },
     ],
   },
@@ -627,21 +677,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "INT",
     description: "Estudioso versátil que combina elementos da Septarquia com maestria.",
-    features: ["Fusão Suprema: combina efeitos mágicos com precisão acadêmica."],
+    features: [
+      "Fusão Suprema: Pode juntar dois feitiços de elementos diferentes para uma reação elemental, aumentando em +2d base de dano dos dois feitiços. Uma vez por combate.",
+    ],
     subclasses: [
       {
         id: "destrutivo",
         name: "Destrutivo",
         bonusAttr: "MAG",
         description: "Especialista em dano arcano em área.",
-        features: ["Explosão Arcana"],
+        features: [
+          "Explosão Arcana: Sempre que acerta três inimigos com um feitiço em área, recebe +1d base de dano em feitiços por 1d4 rodadas.",
+        ],
       },
       {
         id: "protetor",
         name: "Protetor",
         bonusAttr: "MAG",
         description: "Ergue barreiras mágicas formidáveis.",
-        features: ["Muralha Arcana"],
+        features: [
+          "Muralha Arcana: Sempre que conjura um feitiço que adiciona ou aumenta RP, recupera 1d6+2 MN por rodada que o feitiço estiver ativo.",
+        ],
       },
     ],
   },
@@ -651,21 +707,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "MAG",
     description: "Evocador de entidades e manifestações elementais puras.",
-    features: ["Invocação Elemental: traz aliados elementais ao campo de batalha."],
+    features: [
+      "Invocação Elemental: Uma vez por sessão, pode invocar um artefato mágico sem custo de MN.",
+    ],
     subclasses: [
       {
         id: "aproveitador",
         name: "Aproveitador",
         bonusAttr: "MAG",
         description: "Amplifica continuamente sua potência arcana.",
-        features: ["Magia Crescente"],
+        features: [
+          "Magia Crescente: Quando acerta um feitiço crítico da Septarquia, rola 1d4; caso o valor seja par, o custo dos feitiços nessa cena diminui em 1d6 MN. Uma vez por sessão.",
+        ],
       },
       {
         id: "voraz",
         name: "Voraz",
         bonusAttr: "MAG",
         description: "Canaliza proteção celestial e drenagem.",
-        features: ["Proteção Celestial"],
+        features: [
+          "Proteção Celestial: Quando invoca um artefato defensor durante o combate, todos os aliados recuperam 1d6+2 em HP por 1d4 rodadas durante a cena. Uma vez por sessão.",
+        ],
       },
     ],
   },
@@ -675,21 +737,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "VIT",
     description: "Manipulador das sombras, vitalidade e fronteiras da morte.",
-    features: ["Caminho das Sombras: caminha entre a vida e o véu sombrio."],
+    features: [
+      "Caminho das Sombras: Pode mover-se através das sombras de onde está por até 9m como ação livre. (Teste de Necromancia: 1d20 + Feitiço | GD 15 a 30 – 5 a 25 MN para adquirir servo).",
+    ],
     subclasses: [
       {
         id: "lorde",
         name: "Lorde",
         bonusAttr: "MAG",
         description: "Drena sangue e essência vital.",
-        features: ["Sede de Sangue"],
+        features: [
+          "Sede de Sangue: Na 1ª vez que derrota um inimigo na sessão, pode adquiri-lo como servo sem gastar MN realizando o teste e atingindo o GD; se falhar, a habilidade não é gasta.",
+        ],
       },
       {
         id: "macabro",
         name: "Macabro",
         bonusAttr: "MAG",
         description: "Domina ritos profanos e maldições.",
-        features: ["Ritos Profanos"],
+        features: [
+          "Ritos Profanos: Cada vez que adquire um servo novo, pode escolher até três membros em um raio de 10m para recuperarem 1d6+2 de HP ou MN, à escolha dos alvos. Uma vez por sessão.",
+        ],
       },
     ],
   },
@@ -699,21 +767,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "DES",
     description: "Tecelão de miragens, clones e distorções sensoriais.",
-    features: ["Mestre das Aparências: engana sentidos e reposiciona o combate."],
+    features: [
+      "Mestre das Aparências: Pode lançar uma ilusão sem gastar MN uma vez por dia, girando apenas o teste de Feitiço; se falhar no GD, a habilidade não é gasta. (Teste de Ilusão: 1d20 + Feitiço | GD 15 – 5 MN).",
+    ],
     subclasses: [
       {
         id: "pesadelo",
         name: "Pesadelo",
         bonusAttr: "MAG",
         description: "Semeia terror psicológico nos inimigos.",
-        features: ["Medo Insidioso"],
+        features: [
+          "Medo Insidioso: Toda vez que um inimigo for afetado por um feitiço de ilusão, role 1d4; em valor par, ele sofre 1d8 de dano adicional.",
+        ],
       },
       {
         id: "manipulador",
         name: "Manipulador",
         bonusAttr: "MAG",
         description: "Projeta espectros para confundir e atacar.",
-        features: ["Espectros Ilusórios"],
+        features: [
+          "Espectros Ilusórios: Quando um aliado do ilusionista é alvo da ilusão de outro ilusionista, ele ganha +1 reação por 1d4 rodadas.",
+        ],
       },
     ],
   },
@@ -723,21 +797,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "MAG",
     description: "Amplificador arcano que eleva o poder físico e defensivo do grupo.",
-    features: ["Fortalecimento Absoluto: imbui armas e corpos com poder elemental."],
+    features: [
+      "Fortalecimento Absoluto: Durante uma cena inteira, aumenta em +1 algum atributo de até três aliados, à escolha dos alvos. Uma vez por sessão. (Teste de Encantamento: 1d20 + Feitiço | GD 15 – 5 MN por item/arma).",
+    ],
     subclasses: [
       {
         id: "certame",
         name: "Certame",
         bonusAttr: "FOR",
         description: "Encantamentos ofensivos de combate direto.",
-        features: ["Poderio Crescente"],
+        features: [
+          "Poderio Crescente: Sempre que aumenta em +1d dano base uma arma, rola 1d4; caindo ímpar, aumenta novamente em +1d dano base da mesma arma gratuitamente.",
+        ],
       },
       {
         id: "couraca",
         name: "Couraça",
         bonusAttr: "VIT",
         description: "Fortalece defesas até níveis impenetráveis.",
-        features: ["Defesa Sólida"],
+        features: [
+          "Defesa Sólida: Sempre que aumenta em +5 RP de uma armadura ou escudo, rola 1d4; caindo par, aumenta novamente em +5 RP da mesma armadura/escudo gratuitamente (não acumulativo por personagem).",
+        ],
       },
     ],
   },
@@ -747,21 +827,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "INT",
     description: "Guardião dos ciclos naturais, florestas e metamorfoses.",
-    features: ["Forma Selvagem: assume aspectos bestiais da natureza."],
+    features: [
+      "Forma Selvagem: Uma vez por dia, durante uma cena, pode adquirir a forma de um animal com suas características e valores (Teste de Transformação: 1d20 + Feitiço | GD 15 – 5, 10 ou 15 MN).",
+    ],
     subclasses: [
       {
         id: "prelado",
         name: "Prelado",
         bonusAttr: "MAG",
         description: "Desperta a fúria do ambiente contra inimigos.",
-        features: ["Cólera Ambiental"],
+        features: [
+          "Cólera Ambiental: Quando realiza um feitiço crítico da Septarquia, rola 1d7; se o valor corresponder à ordem do elemento (1 Água, 2 Fogo, 3 Gelo, 4 Metal, 5 Raio, 6 Natureza, 7 Vento), recupera 1d6+2 de MN. Várias vezes por cena.",
+        ],
       },
       {
         id: "galeno",
         name: "Galeno",
         bonusAttr: "MAG",
         description: "Mestre da cura botânica e revitalização.",
-        features: ["Florescer Curativo"],
+        features: [
+          "Florescer Curativo: Uma vez por cena, pode evocar uma área de 6m de raio que cura os aliados em até 1d10+2 de HP ou MN, à escolha do alvo, sem gasto de MN.",
+        ],
       },
     ],
   },
@@ -771,21 +857,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "feiticeiros",
     bonusAttr: "CAR",
     description: "Mensageiro da fé que cura feridas e julga profanadores.",
-    features: ["Proteção Divina: intercede com escudos e bênçãos celestes."],
+    features: [
+      "Proteção Divina: Uma vez por combate, pode ativar uma aura protetora de 5m de raio, aumentando o RP dos aliados em +5 por 1d3+1 rodadas.",
+    ],
     subclasses: [
       {
         id: "caca_herege",
         name: "Caça-Herege",
         bonusAttr: "MAG",
         description: "Purga ameaças com chamas sagradas.",
-        features: ["Expurgo Sagrado"],
+        features: [
+          "Expurgo Sagrado: Uma vez por combate, ao acertar um feitiço crítico, libera uma explosão de luz que causa MAG d8 de dano em uma área de 8m de raio.",
+        ],
       },
       {
         id: "conservador",
         name: "Conservador",
         bonusAttr: "VIT",
         description: "Mantém aliados de pé sob qualquer cerco.",
-        features: ["Escudo da Pureza"],
+        features: [
+          "Escudo da Pureza: Conjura uma barreira que bloqueia 3d10 de dano em um aliado dentro de um raio de até 6m; o resultado total é o RP temporário para o alvo durante uma cena.",
+        ],
       },
     ],
   },
@@ -796,22 +888,28 @@ export const CLASSES: ClassDef[] = [
     name: "Arqueiro",
     archetype: "eximios",
     bonusAttr: "DES",
-    description: "Atirador de precisão letais a longas distâncias.",
-    features: ["Mira Precisa: maximiza acertos críticos e alcance de disparo."],
+    description: "Atirador de precisão letal a longas distâncias.",
+    features: [
+      "Mira Precisa: Todos os seus ataques com arco ou balestra podem ser feitos sem utilizar duas ações (movimento e padrão), usando somente uma ação para atirar e poupando a movimentação.",
+    ],
     subclasses: [
       {
         id: "atirador",
         name: "Atirador",
         bonusAttr: "DES",
         description: "Saraivada veloz de disparos contínuos.",
-        features: ["Flechas Incessantes"],
+        features: [
+          "Flechas Incessantes: Após acertar três disparos consecutivos, ganha +1d base de bônus em Mira, com limite de até +3d de bônus.",
+        ],
       },
       {
         id: "afiado",
         name: "Afiado",
         bonusAttr: "INT",
         description: "Identifica pontos vitais e atravessa defesas.",
-        features: ["Visão Penetrante"],
+        features: [
+          "Visão Penetrante: Recebe +1d base de bônus na perícia de Percepção como um geral, audição e visão.",
+        ],
       },
     ],
   },
@@ -821,21 +919,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "eximios",
     bonusAttr: "DES",
     description: "Infiltrador ágil especialista em emboscadas e subversão.",
-    features: ["Ataque Furtivo: dano ampliado ao atacar alvos desprevenidos."],
+    features: [
+      "Ataque Furtivo: Uma vez por cena, caso consiga atacar um inimigo desprevenido usando sua Furtividade, causa dano crítico de forma garantida.",
+    ],
     subclasses: [
       {
         id: "dancarino",
         name: "Dançarino",
         bonusAttr: "DES",
         description: "Movimentação acrobática e golpes surpresa.",
-        features: ["Emboscada Letal"],
+        features: [
+          "Emboscada Letal: Ao atacar um inimigo distraído, diminui a margem de crítico da arma empunhada em -1 por 1d3 rodadas na cena.",
+        ],
       },
       {
         id: "mentiroso",
         name: "Mentiroso",
         bonusAttr: "CAR",
         description: "Mestre da infiltração social e disfarces.",
-        features: ["Disfarce Perfeito"],
+        features: [
+          "Disfarce Perfeito: Uma vez por cena, pode gerar uma máscara facial de uma pessoa que já viu, recebendo +1d base de modificador de bônus em testes que envolvam Carisma.",
+        ],
       },
     ],
   },
@@ -845,21 +949,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "eximios",
     bonusAttr: "INT",
     description: "Estrategista de campo capaz de antecipar cada movimento inimigo.",
-    features: ["Visão Espacial: controle total de terreno, emboscadas e distância."],
+    features: [
+      "Visão Espacial: No início de uma cena, pode posicionar-se taticamente sem precisar de teste de Estratégia e recebe uma dica do Mestre para o combate quando desejar.",
+    ],
     subclasses: [
       {
         id: "sagaz",
         name: "Sagaz",
         bonusAttr: "VIT",
         description: "Protege o perímetro e reage instantaneamente.",
-        features: ["Instinto de Guardião"],
+        features: [
+          "Instinto de Guardião: Toda vez que um aliado próximo (em um raio de 9m) for atacado, recebe +1d base de bônus em sua perícia de ataque preferida por 1d3 rodadas. Uma vez por combate.",
+        ],
       },
       {
         id: "calculista",
         name: "Calculista",
         bonusAttr: "DES",
         description: "Prevê rotas e neutraliza ameaças antes do golpe.",
-        features: ["Previsão Tática"],
+        features: [
+          "Previsão Tática: Quando usa Visão Espacial, recebe +1d base em testes envolvendo CAR em cenas comuns por 1d3 ações, e +1d base em testes envolvendo DES em combate por 1d6 rodadas.",
+        ],
       },
     ],
   },
@@ -869,21 +979,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "eximios",
     bonusAttr: "CAR",
     description: "Artista carismático cuja música molda coragem e destino.",
-    features: ["Canção Inspiradora: concede dados bônus e moral elevada aos aliados."],
+    features: [
+      "Canção Inspiradora: Uma vez por combate, rola 1d6 para determinar por quantas rodadas aliados recebem +2d base de bônus nos testes de ataque ou +2d base no dano de sua arma.",
+    ],
     subclasses: [
       {
         id: "punk",
         name: "Punk",
         bonusAttr: "CAR",
         description: "Acordes rebeldes de impacto explosivo.",
-        features: ["Eco Inspirador"],
+        features: [
+          "Eco Inspirador: Sempre que utiliza Canção Inspiradora, recebe +1d6 rodadas adicionais para manter a inspiração ativa (total de 2d6 rodadas).",
+        ],
       },
       {
         id: "narrador",
         name: "Narrador",
         bonusAttr: "CAR",
         description: "Crônicas lendárias que ampliam influência.",
-        features: ["Fama Crescente"],
+        features: [
+          "Fama Crescente: No 1º teste derivado ou de Carisma na cena, recebe +2d base de bônus ou +2 no teste do atributo.",
+        ],
       },
     ],
   },
@@ -893,21 +1009,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "eximios",
     bonusAttr: "VIT",
     description: "Socorrista de campo dedicado a preservar a vida do esquadrão.",
-    features: ["Cuidado Constante: estabiliza e recupera companheiros rapidamente."],
+    features: [
+      "Cuidado Constante: Enquanto aliados descansam entre cenas, recuperam 1d8+4 de cura, tanto em HP quanto em MN.",
+    ],
     subclasses: [
       {
         id: "socorrista",
         name: "Socorrista",
         bonusAttr: "VIT",
         description: "Intervenção médica imediata sob fogo cruzado.",
-        features: ["Resposta Imediata"],
+        features: [
+          "Resposta Imediata: Aliados em estado Morrendo em até 6m de raio permanecem estáveis por 1d3 rodadas, mantendo a contagem pausada pelo resultado do d3.",
+        ],
       },
       {
         id: "prestativo",
         name: "Prestativo",
         bonusAttr: "INT",
         description: "Diagnóstico preciso e remoção de condições.",
-        features: ["Tratamento Adequado"],
+        features: [
+          "Tratamento Adequado: Pode selecionar até 3 aliados para recuperarem +1d8 de cura entre cenas, ativando junto com Cuidado Constante.",
+        ],
       },
     ],
   },
@@ -917,21 +1039,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "eximios",
     bonusAttr: "INT",
     description: "Criador de elixires, bombas e catalisadores voláteis.",
-    features: ["Catalisador Instável: adapta misturas químicas em tempo real."],
+    features: [
+      "Catalisador Instável: Uma vez por combate, pode usar uma mistura explosiva de reação elemental causando dano elemental numa área de 7m.",
+    ],
     subclasses: [
       {
         id: "explosivo",
         name: "Explosivo",
         bonusAttr: "VIT",
         description: "Especialista em frascos incendiários e detonadores.",
-        features: ["Conduta Oscilante"],
+        features: [
+          "Conduta Oscilante: Uma vez por combate, ao utilizar uma poção ofensiva, joga 1d4; em valor par, ocorre uma 2ª explosão com metade dos dados de dano anterior.",
+        ],
       },
       {
         id: "esculapio",
         name: "Esculápio",
         bonusAttr: "INT",
         description: "Mestre em poções curativas e antídotos.",
-        features: ["Mistura Curativa"],
+        features: [
+          "Mistura Curativa: Sempre que cria poções de cura (HP ou MN), adiciona +1d base no efeito de cura.",
+        ],
       },
     ],
   },
@@ -941,21 +1069,27 @@ export const CLASSES: ClassDef[] = [
     archetype: "eximios",
     bonusAttr: "VIT",
     description: "Especialista em toxinas, corrosivos e desgaste contínuo.",
-    features: ["Toxina Persistente: seus venenos resistem a curas comuns."],
+    features: [
+      "Toxina Persistente: Venenos e toxinas aplicadas por um Venenoso têm o efeito aumentado para 1d4+1 rodadas, ao invés de 1d3 rodadas apenas.",
+    ],
     subclasses: [
       {
         id: "acidez",
         name: "Acidez",
         bonusAttr: "DES",
         description: "Derrete armaduras e barreiras inimigas.",
-        features: ["Corrosão Avançada"],
+        features: [
+          "Corrosão Avançada: Ao atingir armadura ou arma inimiga com uma toxina crítica (Teste de Mira Crítico), diminui em -5 RP ou -1d base de dano.",
+        ],
       },
       {
         id: "miasma",
         name: "Miasma",
         bonusAttr: "MAG",
         description: "Dispersa névoas tóxicas silenciosas.",
-        features: ["Nuvem Discreta"],
+        features: [
+          "Nuvem Discreta: Uma vez por combate pode criar uma névoa invisível a olhos nus (exceto dragorianos, sombrianos e reptálios), causando 1d4+2 de dano contínuo por 1d3 rodadas.",
+        ],
       },
     ],
   },
