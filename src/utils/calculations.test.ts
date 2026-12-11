@@ -261,4 +261,74 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
       true,
     );
   });
+
+  it("enforces item catalog removals, alterations, and official Section 3.4 artifacts", () => {
+    const names = new Set(ITEM_CATALOG.map((i) => i.name));
+    const removed = [
+      "Poção de Cura Maior",
+      "Elixir de Mana Maior",
+      "Bússola de Evermere",
+      "Sinalizador Arcano",
+      "Relógio de Ferrostoke",
+      "Engrenagem de Aço Celeste",
+      "Núcleo de Vapor Compacto",
+      "Semente de Eldenwood",
+      "Coroa de Folhas Douradas",
+      "Cajado de Raiz Ancestral",
+      "Bobina de Zephiron",
+      "Anel do Relâmpago",
+      "Prisma de Tempest",
+      "Pena de Silfiano",
+      "Manto de Brocira",
+      "Flauta das Correntes",
+      "Selo do Indizível",
+      "Fragmento de Ruptura",
+    ];
+    for (const name of removed) {
+      expect(names.has(name)).toBe(false);
+    }
+
+    expect(ITEM_CATALOG.find((i) => i.name === "Poção de Cura")?.notes).toContain("1d12+2");
+    expect(ITEM_CATALOG.find((i) => i.name === "Elixir de Mana")?.notes).toContain("1d12+2");
+    expect(ITEM_CATALOG.find((i) => i.name === "Kit de Alquimia")?.notes).toContain(
+      "+1d6 em Alquimia",
+    );
+    expect(
+      ITEM_CATALOG.find((i) => i.name === "Kit de Ferramentas de Engenharia")?.notes,
+    ).toContain("+1d6 em Engenharia de ação");
+    expect(ITEM_CATALOG.find((i) => i.name === "Gazua")?.notes).toContain("+1d6 em Ladinagem");
+    const torch = ITEM_CATALOG.find((i) => i.name === "Tocha");
+    expect(torch?.slotsEach).toBe(3);
+    expect(torch?.notes).toContain("3 cenas consecutivas");
+
+    const officialArtifacts = [
+      "Manto da Maré",
+      "Cajado da Correnteza",
+      "Anel do Oceano Profundo",
+      "Essência da Chama Eterna",
+      "Amuleto da Fornalha",
+      "Lâmina Vulcânica",
+      "Escudo de Gelo Puro",
+      "Arco da Geada",
+      "Botas da Nevasca",
+      "Martelo da Forja Eterna",
+      "Escudo de Aço Vivo",
+      "Corrente de Prata Fluída",
+      "Cinturão Enraizado",
+      "Martelo de Rocha Viva",
+      "Botas do Tremor",
+      "Bidente do Trovão",
+      "Amuleto da Tempestade",
+      "Manoplas da Condutância",
+      "Capa dos Ventos Uivantes",
+      "Amostra do Vendaval",
+      "Braceletes da Brisa",
+      "Manto do Silêncio",
+      "Orbe da Negação",
+      "Anel do Vazio",
+    ];
+    for (const art of officialArtifacts) {
+      expect(names.has(art)).toBe(true);
+    }
+  });
 });
