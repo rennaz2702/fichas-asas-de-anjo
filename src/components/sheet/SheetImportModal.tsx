@@ -208,7 +208,7 @@ export function SheetImportModal({
                 Importação Inteligente de Ficha
               </h2>
               <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                100% local e gratuito • Reconhece .PDF, .DOCX, Texto Colado e .JSON
+                Processamento local no navegador • Reconhece .PDF, .DOCX, Texto Colado e .JSON
               </p>
             </div>
           </div>
@@ -277,7 +277,7 @@ export function SheetImportModal({
                 >
                   <Upload size={30} className="mb-2" style={{ color: "var(--accent)" }} />
                   <p className="font-display text-sm font-bold">
-                    Arraste o arquivo `.pdf` ou `.docx` da ficha oficial aqui
+                    Arraste o arquivo .pdf ou .docx da ficha oficial aqui
                   </p>
                   <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
                     Lê tabelas Word, campos AcroForm e layout multi-coluna diretamente no navegador.
@@ -391,14 +391,14 @@ export function SheetImportModal({
                       type="text"
                       value={aiConfig.endpoint ?? ""}
                       onChange={(e) => setAiConfig((c) => ({ ...c, endpoint: e.target.value }))}
-                      placeholder="Endpoint URL"
+                      placeholder="URL do Endpoint"
                       className="rpg-input text-xs"
                     />
                     <input
                       type="password"
                       value={aiConfig.apiKey ?? ""}
                       onChange={(e) => setAiConfig((c) => ({ ...c, apiKey: e.target.value }))}
-                      placeholder="API Key"
+                      placeholder="Chave da API"
                       className="rpg-input text-xs"
                     />
                     <input
@@ -1124,7 +1124,7 @@ export function SheetImportModal({
                             )
                           }
                         />
-                        Inventário Aumentado (20 slots)
+                        Inventário Aumentado (capacidade expandida)
                         {preview.inventoryLimit.suggestExpanded && (
                           <span style={{ color: "var(--success)" }}>(detectado Limite / 20)</span>
                         )}
