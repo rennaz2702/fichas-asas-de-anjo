@@ -34,6 +34,7 @@ import {
   computeSkills,
   createNewCharacterSheet,
   evaluateAbilityPrerequisite,
+  filterAbilitiesByArchetype,
   getAttributeBonusDie,
   getDefaultCritThreshold,
   getInnateRacialElement,
@@ -585,5 +586,86 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
       attackTest: "1d20 + 1d12",
       damage: "2d10",
     });
+  });
+
+  it("filters archetype abilities strictly so characters only see their own archetype", () => {
+    const pug = filterAbilitiesByArchetype(ARCHETYPE_ABILITIES_CATALOG, "pugnadores");
+    expect(pug).toHaveLength(9);
+    expect(pug.every((a) => a.archetype === "pugnadores")).toBe(true);
+
+    const fei = filterAbilitiesByArchetype(ARCHETYPE_ABILITIES_CATALOG, "feiticeiros");
+    expect(fei).toHaveLength(9);
+    expect(fei.every((a) => a.archetype === "feiticeiros")).toBe(true);
+    expect(fei.some((a) => a.name === "Postura Defensiva")).toBe(false);
+
+    const exi = filterAbilitiesByArchetype(ARCHETYPE_ABILITIES_CATALOG, "eximios");
+    expect(exi).toHaveLength(9);
+    expect(exi.every((a) => a.archetype === "eximios")).toBe(true);
+  });
+
+  it("includes all official 4.11 common items, 0.5-slot items, armors, shields, and arrows", () => {
+    const byName = new Map(ITEM_CATALOG.map((i) => [i.name, i]));
+
+    const halfSlotItems = [
+      "Poção de Cura",
+      "Elixir de Mana",
+      "Amuleto de Cura",
+      "Colar Elemental",
+      "Brinco da Intuição",
+      "Pílula da Fúria",
+      "Elixir do Refúgio",
+      "Talismã do Ritmo",
+      "Granada de Fumaça Negra",
+      "Lente do Observador",
+      "Anel do Protetor",
+    ];
+    for (const name of halfSlotItems) {
+      expect(byName.get(name)?.slotsEach).toBe(0.5);
+    }
+
+    expect(byName.get("Lanterna Eterna")?.slotsEach).toBe(1);
+    expect(byName.get("Kit-médico")?.slotsEach).toBe(2);
+    expect(byName.get("Capa do Silêncio")?.slotsEach).toBe(2);
+    expect(byName.get("Pedra Comunicadora")?.slotsEach).toBe(1);
+    expect(byName.get("Óculos de Visão Mágica")?.slotsEach).toBe(1);
+    expect(byName.get("Livro dos Ecos")?.slotsEach).toBe(2);
+    expect(byName.get("Pó dos Sonhos")?.slotsEach).toBe(1);
+    expect(byName.get("Cristal Efêmero")?.slotsEach).toBe(1);
+    expect(byName.get("Pergaminho da Purificação")?.slotsEach).toBe(1);
+    expect(byName.get("Bracelete da Firmeza")?.slotsEach).toBe(1);
+    expect(byName.get("Bálsamo do Peregrino")?.slotsEach).toBe(1);
+
+    const armors = ITEM_CATALOG.filter((i) => i.category === "Armadura").map((i) => i.name);
+    expect(armors).toEqual([
+      "Cota de Malha",
+      "Armadura de Placas",
+      "Armadura de Ossos",
+      "Armadura de Escamas de Dragão",
+    ]);
+
+    const shields = ITEM_CATALOG.filter((i) => i.category === "Escudo").map((i) => i.name);
+    expect(shields).toEqual(["Escudo de Madeira", "Escudo Torre", "Escudo Espinhoso"]);
+
+    const arrows = ITEM_CATALOG.filter((i) => i.category === "Munição");
+    expect(arrows.map((a) => a.name)).toEqual([
+      "Flechas Comuns (10)",
+      "Flecha Élfica (10)",
+      "Flecha Sibilante (10)",
+    ]);
+    for (const arrow of arrows) {
+      expect(arrow.slotsEach).toBe(1);
+      expect(arrow.ammoPerPack).toBe(10);
+    }
+
+    const halfSlotInv = computeInventoryStats({
+      archetypeId: "eximios",
+      inventoryExpanded: false,
+      weapons: [],
+      inventory: [
+        { id: "1", name: "Poção de Cura", category: "Item", quantity: 3, slotsEach: 0.5 },
+        { id: "2", name: "Flecha Élfica (10)", category: "Munição", quantity: 1, slotsEach: 1 },
+      ],
+    });
+    expect(halfSlotInv.itemSlots).toBe(2.5);
   });
 });

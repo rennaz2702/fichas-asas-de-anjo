@@ -22,10 +22,12 @@ import {
   type ComputedSkillRow,
   canAddWeaponCategory,
   evaluateAbilityPrerequisite,
+  filterAbilitiesByArchetype,
   getWeaponCategoryCounts,
 } from "../../utils/calculations";
+import { ItemIcon } from "./ItemIcon";
 
-export type PickerKind = "weapon" | "spell" | "item" | "ability";
+export type PickerKind = "weapon" | "spell" | "item" | "armor_shield" | "ammo" | "ability";
 
 interface CatalogPickerModalProps {
   kind: PickerKind | null;
@@ -149,9 +151,20 @@ export function CatalogPickerModal({
     [elementFilter, gdFilter, q],
   );
 
+  const isInventoryKind = kind === "item" || kind === "armor_shield" || kind === "ammo";
+
   const filteredItems = useMemo(
     () =>
       ITEM_CATALOG.filter((item) => {
+        if (kind === "item" && item.category !== "Item" && item.category !== "Artefato") {
+          return false;
+        }
+        if (kind === "armor_shield" && item.category !== "Armadura" && item.category !== "Escudo") {
+          return false;
+        }
+        if (kind === "ammo" && item.category !== "Munição") {
+          return false;
+        }
         if (itemCatFilter !== "all" && item.category !== itemCatFilter) return false;
         if (
           q &&
@@ -163,22 +176,21 @@ export function CatalogPickerModal({
         }
         return true;
       }),
-    [itemCatFilter, q],
+    [kind, itemCatFilter, q],
   );
 
   const filteredAbilities = useMemo(
     () =>
-      ARCHETYPE_ABILITIES_CATALOG.filter((ab) => {
+      filterAbilitiesByArchetype(ARCHETYPE_ABILITIES_CATALOG, archetypeId).filter((ab) => {
         if (
           q &&
           !normalizeSearchText(ab.name).includes(q) &&
-          !normalizeSearchText(ab.description).includes(q) &&
-          !normalizeSearchText(ab.archetype).includes(q)
+          !normalizeSearchText(ab.description).includes(q)
         ) {
           return false;
         }
         return true;
-      }).sort((a, b) => (a.archetype === archetypeId ? -1 : b.archetype === archetypeId ? 1 : 0)),
+      }),
     [q, archetypeId],
   );
 
@@ -191,7 +203,9 @@ export function CatalogPickerModal({
   const titles: Record<PickerKind, string> = {
     weapon: "Adicionar Arma",
     spell: "Adicionar Feitiço (Septarquia, Indizível & Ruptura)",
-    item: "Adicionar Item / Equipamento ao Inventário",
+    item: "Adicionar Item Comum ou Artefato",
+    armor_shield: "Adicionar Armadura ou Escudo",
+    ammo: "Adicionar Flechas / Munição",
     ability: "Adicionar Habilidade de Arquétipo ou Personalizada",
   };
 
@@ -223,14 +237,23 @@ export function CatalogPickerModal({
         custom: true,
       });
       onClose();
-    } else if (kind === "item" && ciName.trim()) {
+    } else if (isInventoryKind && ciName.trim()) {
+      const customCategory =
+        kind === "armor_shield"
+          ? ciName.toLowerCase().includes("escudo")
+            ? "Escudo"
+            : "Armadura"
+          : kind === "ammo"
+            ? "Munição"
+            : "Personalizado";
       onAddItem({
         id: makeUuid(),
         name: ciName.trim(),
-        category: "Personalizado",
+        category: customCategory,
         quantity: Math.max(1, Number(ciQty) || 1),
         slotsEach: Math.max(0, Number(ciSlots) || 0),
         notes: ciNotes.trim(),
+        ...(kind === "ammo" ? { ammoPerPack: 10, ammoUsed: 0 } : {}),
       });
       onClose();
     } else if (kind === "ability" && caName.trim()) {
@@ -375,9 +398,12 @@ export function CatalogPickerModal({
                 </div>
               )}
 
-              {kind === "item" && (
+              {(kind === "item" || kind === "armor_shield") && (
                 <div className="flex flex-wrap gap-1.5 pb-1">
-                  {["all", "Item", "Armadura", "Escudo", "Munição", "Artefato"].map((cat) => (
+                  {(kind === "item"
+                    ? ["all", "Item", "Artefato"]
+                    : ["all", "Armadura", "Escudo"]
+                  ).map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -390,7 +416,15 @@ export function CatalogPickerModal({
                         border: "1px solid var(--border-subtle)",
                       }}
                     >
-                      {cat === "all" ? "Todos" : cat}
+                      {cat === "all"
+                        ? "Todos"
+                        : cat === "Item"
+                          ? "Itens Comuns"
+                          : cat === "Artefato"
+                            ? "Artefatos"
+                            : cat === "Armadura"
+                              ? "Armaduras"
+                              : "Escudos"}
                     </button>
                   ))}
                 </div>
@@ -522,32 +556,38 @@ export function CatalogPickerModal({
                 </div>
               )}
 
-              {/* ITEMS */}
-              {kind === "item" && (
+              {/* ITEMS, ARMORS/SHIELDS & AMMO */}
+              {isInventoryKind && (
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {filteredItems.map((item) => (
                     <div
                       key={item.name}
                       className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-display text-sm font-bold">{item.name}</span>
-                          <span
-                            className="rounded px-1.5 py-0.5 text-[10px]"
-                            style={{
-                              backgroundColor: "var(--accent-soft)",
-                              color: "var(--accent)",
-                            }}
-                          >
-                            {item.category} • {item.slotsEach} esp.
-                          </span>
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <ItemIcon item={item} />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-display text-sm font-bold">{item.name}</span>
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px]"
+                              style={{
+                                backgroundColor: "var(--accent-soft)",
+                                color: "var(--accent)",
+                              }}
+                            >
+                              {item.category} • {String(item.slotsEach).replace(".", ",")} esp.
+                            </span>
+                          </div>
+                          {item.notes && (
+                            <p
+                              className="mt-0.5 text-xs"
+                              style={{ color: "var(--text-secondary)" }}
+                            >
+                              {item.notes}
+                            </p>
+                          )}
                         </div>
-                        {item.notes && (
-                          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                            {item.notes}
-                          </p>
-                        )}
                       </div>
                       {renderAddBtn(`i-${item.name}`, () =>
                         onAddItem({ ...item, id: makeUuid(), quantity: 1 }),
@@ -560,85 +600,89 @@ export function CatalogPickerModal({
               {/* ABILITIES */}
               {kind === "ability" && (
                 <div className="space-y-2">
-                  {filteredAbilities.map((ab) => {
-                    const key = `a-${ab.archetype}-${ab.name}`;
-                    const prereqCheck = sheet
-                      ? evaluateAbilityPrerequisite(sheet, ab.prerequisite, skillRows)
-                      : { met: true };
-                    return (
-                      <div
-                        key={key}
-                        className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
-                      >
-                        <div className="min-w-0">
-                          <div
-                            className={`flex flex-wrap items-center gap-1.5 ${!prereqCheck.met ? "opacity-75" : ""}`}
-                          >
-                            <span className="font-display text-sm font-bold">{ab.name}</span>
-                            <span
-                              className="rounded px-1.5 py-0.5 text-[10px] uppercase"
-                              style={{
-                                backgroundColor:
-                                  ab.archetype === archetypeId
-                                    ? "var(--accent-soft)"
-                                    : "var(--bg-input)",
-                                color:
-                                  ab.archetype === archetypeId
-                                    ? "var(--accent)"
-                                    : "var(--text-muted)",
-                              }}
+                  {filteredAbilities.length === 0 ? (
+                    <p className="py-6 text-center text-xs" style={{ color: "var(--text-muted)" }}>
+                      Nenhuma habilidade encontrada para o arquétipo{" "}
+                      <strong className="uppercase">{archetypeId}</strong>.
+                    </p>
+                  ) : (
+                    filteredAbilities.map((ab) => {
+                      const key = `a-${ab.archetype}-${ab.name}`;
+                      const prereqCheck = sheet
+                        ? evaluateAbilityPrerequisite(sheet, ab.prerequisite, skillRows)
+                        : { met: true };
+                      return (
+                        <div
+                          key={key}
+                          className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
+                        >
+                          <div className="min-w-0">
+                            <div
+                              className={`flex flex-wrap items-center gap-1.5 ${!prereqCheck.met ? "opacity-75" : ""}`}
                             >
-                              {ab.archetype}
-                            </span>
-                            {ab.kind && (
+                              <span className="font-display text-sm font-bold">{ab.name}</span>
                               <span
-                                className="rounded px-1.5 py-0.5 text-[10px]"
+                                className="rounded px-1.5 py-0.5 text-[10px] uppercase"
                                 style={{
-                                  backgroundColor:
-                                    ab.kind === "Ativa" ? "var(--mn-soft)" : "var(--bg-input)",
-                                  color:
-                                    ab.kind === "Ativa" ? "var(--mn-color)" : "var(--text-muted)",
+                                  backgroundColor: "var(--accent-soft)",
+                                  color: "var(--accent)",
                                 }}
                               >
-                                {ab.kind}
-                                {ab.costMn ? ` • ${ab.costMn}` : ""}
+                                {ab.archetype}
                               </span>
+                              {ab.kind && (
+                                <span
+                                  className="rounded px-1.5 py-0.5 text-[10px]"
+                                  style={{
+                                    backgroundColor:
+                                      ab.kind === "Ativa" ? "var(--mn-soft)" : "var(--bg-input)",
+                                    color:
+                                      ab.kind === "Ativa" ? "var(--mn-color)" : "var(--text-muted)",
+                                  }}
+                                >
+                                  {ab.kind}
+                                  {ab.costMn ? ` • ${ab.costMn}` : ""}
+                                </span>
+                              )}
+                            </div>
+                            {ab.prerequisite && (
+                              <p
+                                className="mt-0.5 text-[11px] font-semibold"
+                                style={{
+                                  color: prereqCheck.met ? "var(--success)" : "var(--danger)",
+                                }}
+                              >
+                                {prereqCheck.met
+                                  ? `Pré-requisito cumprido: ${ab.prerequisite}`
+                                  : `Pré-requisito não cumprido: ${ab.prerequisite}`}
+                              </p>
                             )}
-                          </div>
-                          {ab.prerequisite && (
                             <p
-                              className="mt-0.5 text-[11px] font-semibold"
-                              style={{
-                                color: prereqCheck.met ? "var(--success)" : "var(--danger)",
-                              }}
+                              className="mt-0.5 text-xs"
+                              style={{ color: "var(--text-secondary)" }}
                             >
-                              {prereqCheck.met
-                                ? `Pré-requisito cumprido: ${ab.prerequisite}`
-                                : `Pré-requisito não cumprido: ${ab.prerequisite}`}
+                              {ab.description}
                             </p>
+                          </div>
+                          {renderAddBtn(
+                            key,
+                            () =>
+                              onAddAbility({
+                                id: makeUuid(),
+                                name: ab.name,
+                                source: "Arquétipo",
+                                kind: ab.kind,
+                                costMn: ab.costMn,
+                                prerequisite: ab.prerequisite,
+                                description: ab.description,
+                              }),
+                            !prereqCheck.met,
+                            prereqCheck.reason,
                           )}
-                          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                            {ab.description}
-                          </p>
                         </div>
-                        {renderAddBtn(
-                          key,
-                          () =>
-                            onAddAbility({
-                              id: makeUuid(),
-                              name: ab.name,
-                              source: "Arquétipo",
-                              kind: ab.kind,
-                              costMn: ab.costMn,
-                              prerequisite: ab.prerequisite,
-                              description: ab.description,
-                            }),
-                          !prereqCheck.met,
-                          prereqCheck.reason,
-                        )}
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
               )}
             </div>
@@ -797,7 +841,7 @@ export function CatalogPickerModal({
                 </>
               )}
 
-              {kind === "item" && (
+              {isInventoryKind && (
                 <>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="sm:col-span-1">
