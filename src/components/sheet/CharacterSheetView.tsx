@@ -9,6 +9,7 @@ import {
   Download,
   Edit3,
   Flame,
+  Ghost,
   Heart,
   Minus,
   Plus,
@@ -50,6 +51,7 @@ import {
   ATTRIBUTE_ABSOLUTE_MAX,
   applyEcoInerteMana,
   buildCoreAbilities,
+  canAddWeaponCategory,
   computeAutoMaxHpMn,
   computeDefenses,
   computeInventoryStats,
@@ -77,8 +79,9 @@ import {
   rollWeaponDamage,
 } from "../../utils/diceRoller";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
+import { FeiticeiroClassPanel, NecromancerSoulsPanel } from "./FeiticeiroClassPanel";
 
-export type SheetSubTab = "geral" | "combate" | "inventario" | "historia";
+export type SheetSubTab = "geral" | "combate" | "inventario" | "historia" | "almas";
 
 interface NumericInputProps {
   value: number;
@@ -208,7 +211,10 @@ export function CharacterSheetView({
     setAbilityDraft(null);
     setRollHistory([]);
     setRollModalOpen(false);
-  }, [sheet.id]);
+    if (subTab === "almas" && sheet.classId !== "necromante") {
+      onSubTabChange("geral");
+    }
+  }, [sheet.id, sheet.classId]);
   const [skillFilter, setSkillFilter] = useState<AttributeKey | "ALL">("ALL");
   const [savedToast, setSavedToast] = useState(false);
 
@@ -1227,6 +1233,15 @@ export function CharacterSheetView({
               label: `Inventário (${invStats.usedSlots}/${invStats.maxSlots})`,
               icon: Backpack,
             },
+            ...(sheet.classId === "necromante"
+              ? [
+                  {
+                    id: "almas" as const,
+                    label: `Almas & Servos (${(sheet.necromancerSouls ?? []).length})`,
+                    icon: Ghost,
+                  },
+                ]
+              : []),
             { id: "historia", label: "Identidade & História", icon: User },
           ] as const
         ).map((item) => {
@@ -1813,6 +1828,13 @@ export function CharacterSheetView({
                 <Plus size={14} /> Adicionar Feitiço
               </button>
             </div>
+
+            <FeiticeiroClassPanel
+              sheet={sheet}
+              skillRows={skillRows}
+              onChange={updateSheet}
+              onRoll={pushRoll}
+            />
 
             {sheet.spells.length === 0 ? (
               <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
@@ -2622,12 +2644,25 @@ export function CharacterSheetView({
         </section>
       )}
 
+      {/* ================= SUB-TAB 5: ALMAS & SERVOS (NECROMANTE) ================= */}
+      {subTab === "almas" && sheet.classId === "necromante" && (
+        <NecromancerSoulsPanel
+          souls={sheet.necromancerSouls ?? []}
+          onChangeSouls={(next) => updateSheet({ necromancerSouls: next })}
+        />
+      )}
+
       {/* Catalog Modal */}
       <CatalogPickerModal
         kind={pickerKind}
         archetypeId={sheet.archetypeId}
+        sheet={sheet}
+        skillRows={skillRows}
         onClose={() => setPickerKind(null)}
-        onAddWeapon={(w) => updateSheet({ weapons: [...sheet.weapons, w] })}
+        onAddWeapon={(w) => {
+          if (!canAddWeaponCategory(sheet.weapons, w.category, w.slots).allowed) return;
+          updateSheet({ weapons: [...sheet.weapons, w] });
+        }}
         onAddSpell={(s) => updateSheet({ spells: [...sheet.spells, s] })}
         onAddItem={handleAddItem}
         onAddAbility={(ab) => updateSheet({ abilities: [...sheet.abilities, ab] })}

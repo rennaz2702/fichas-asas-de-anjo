@@ -7,15 +7,25 @@ import {
   WEAPON_CATALOG,
 } from "../data/catalog";
 import { EVERMERE_CITIES } from "../data/evermere";
-import { CLASSES, CONDITIONS, MATRICES, RACES, SKILLS } from "../data/rules";
+import {
+  CLASSES,
+  CONDITIONS,
+  DRUID_WILD_SHAPES,
+  FEITICEIRO_CLASS_TESTS,
+  MATRICES,
+  RACES,
+  SKILLS,
+} from "../data/rules";
 import {
   isSupabaseServiceRoleKey,
   normalizeSearchText,
   validateNickname,
 } from "../services/dataService";
+import type { WeaponEntry } from "../types/rpg";
 import {
   applyEcoInerteMana,
   buildCoreAbilities,
+  canAddWeaponCategory,
   computeAutoMaxHpMn,
   computeDefenses,
   computeInventoryStats,
@@ -23,6 +33,7 @@ import {
   computeMovement,
   computeSkills,
   createNewCharacterSheet,
+  evaluateAbilityPrerequisite,
   getAttributeBonusDie,
   getDefaultCritThreshold,
   getInnateRacialElement,
@@ -453,5 +464,126 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     expect(nereth?.ep).toBe(60);
     expect(nereth?.hpMax).toBe(130);
     expect(nereth?.mnMax).toBe(100);
+  });
+
+  it("keeps SKILLS and computeSkills sorted alphabetically in pt-BR", () => {
+    const names = SKILLS.map((s) => s.name);
+    const sorted = [...names].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    expect(names).toEqual(sorted);
+    expect(names[0]).toBe("Acrobacia");
+    expect(names[names.length - 1]).toBe("Violência");
+
+    const sheet = createNewCharacterSheet({
+      id: "alpha-test",
+      ownerId: "u1",
+      name: "Alpha",
+      raceId: "humano",
+      matrixId: "aventureiro",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: { FOR: 2, DES: 2, MAG: 1, VIT: 2, INT: 1, CAR: 1 },
+    });
+    const computedNames = computeSkills(sheet).map((r) => r.name);
+    expect(computedNames).toEqual(sorted);
+  });
+
+  it("enforces the 6 official weapon loadout limits and blocks overflow", () => {
+    const mk = (category: WeaponEntry["category"], i: number): WeaponEntry => ({
+      id: `w-${category}-${i}`,
+      name: `Arma ${category} ${i}`,
+      category,
+      attackTest: "Violência",
+      damage: "1d6",
+      crit: "2x",
+      slots: category === "Pesada" ? 3 : category === "Média" ? 2 : 1,
+    });
+
+    // 2L + 1M + 1P -> full
+    const combo1 = [mk("Leve", 1), mk("Leve", 2), mk("Média", 1), mk("Pesada", 1)];
+    expect(canAddWeaponCategory(combo1, "Leve").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo1, "Média").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo1, "Pesada").allowed).toBe(false);
+
+    // 3L + 1M -> full
+    const combo2 = [mk("Leve", 1), mk("Leve", 2), mk("Leve", 3), mk("Média", 1)];
+    expect(canAddWeaponCategory(combo2, "Leve").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo2, "Média").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo2, "Pesada").allowed).toBe(false);
+
+    // 1L + 2M -> full
+    const combo3 = [mk("Leve", 1), mk("Média", 1), mk("Média", 2)];
+    expect(canAddWeaponCategory(combo3, "Leve").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo3, "Média").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo3, "Pesada").allowed).toBe(false);
+
+    // 4L -> full
+    const combo4 = [mk("Leve", 1), mk("Leve", 2), mk("Leve", 3), mk("Leve", 4)];
+    expect(canAddWeaponCategory(combo4, "Leve").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo4, "Média").allowed).toBe(false);
+
+    // 3M -> full
+    const combo5 = [mk("Média", 1), mk("Média", 2), mk("Média", 3)];
+    expect(canAddWeaponCategory(combo5, "Leve").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo5, "Média").allowed).toBe(false);
+
+    // 2P -> full
+    const combo6 = [mk("Pesada", 1), mk("Pesada", 2)];
+    expect(canAddWeaponCategory(combo6, "Leve").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo6, "Média").allowed).toBe(false);
+    expect(canAddWeaponCategory(combo6, "Pesada").allowed).toBe(false);
+
+    // 1P -> still allows Leve, Média, or 2nd Pesada
+    const oneHeavy = [mk("Pesada", 1)];
+    expect(canAddWeaponCategory(oneHeavy, "Leve").allowed).toBe(true);
+    expect(canAddWeaponCategory(oneHeavy, "Média").allowed).toBe(true);
+    expect(canAddWeaponCategory(oneHeavy, "Pesada").allowed).toBe(true);
+  });
+
+  it("blocks catalog abilities when prerequisites are not met", () => {
+    const lowSheet = createNewCharacterSheet({
+      id: "low",
+      ownerId: "u1",
+      name: "Low",
+      raceId: "humano",
+      matrixId: "aventureiro",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: { FOR: 1, DES: 1, MAG: 1, VIT: 1, INT: 1, CAR: 1 },
+    });
+
+    expect(evaluateAbilityPrerequisite(lowSheet, "3 em CAR").met).toBe(false);
+    expect(evaluateAbilityPrerequisite(lowSheet, "3 em DES ou 3 em VIT").met).toBe(false);
+    expect(
+      evaluateAbilityPrerequisite(lowSheet, "3 em DES ou FOR, ou 1d8 em Mira ou Violência").met,
+    ).toBe(false);
+    expect(evaluateAbilityPrerequisite(lowSheet, "4 em VIT ou 1d6 em Fortitude").met).toBe(false);
+
+    const highCarSheet = { ...lowSheet, attributes: { ...lowSheet.attributes, CAR: 3 } };
+    expect(evaluateAbilityPrerequisite(highCarSheet, "3 em CAR").met).toBe(true);
+
+    const trainedSkillSheet = {
+      ...lowSheet,
+      skillOverrides: { violencia: "1d8" },
+    };
+    expect(
+      evaluateAbilityPrerequisite(trainedSkillSheet, "3 em DES ou FOR, ou 1d8 em Mira ou Violência")
+        .met,
+    ).toBe(true);
+  });
+
+  it("defines official Feiticeiros class tests and Druida wild shapes", () => {
+    expect(Object.keys(FEITICEIRO_CLASS_TESTS).sort()).toEqual([
+      "druida",
+      "encantador",
+      "ilusionista",
+      "necromante",
+    ]);
+    expect(DRUID_WILD_SHAPES).toHaveLength(5);
+    expect(DRUID_WILD_SHAPES.find((f) => f.id === "urso")).toMatchObject({
+      hp: 130,
+      mnCost: 15,
+      attackTest: "1d20 + 1d12",
+      damage: "2d10",
+    });
   });
 });

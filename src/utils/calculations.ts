@@ -14,6 +14,7 @@ import type {
   CharacterSheet,
   ElementId,
   SkillId,
+  WeaponEntry,
 } from "../types/rpg";
 
 const _ATTRIBUTE_MIN = 0;
@@ -634,6 +635,162 @@ export function getDefaultCritThreshold(level: number): number {
   if (level >= 70) return 18;
   if (level >= 30) return 19;
   return 20;
+}
+
+export interface WeaponLoadoutProfile {
+  leve: number;
+  media: number;
+  pesada: number;
+}
+
+export const ALLOWED_WEAPON_LOADOUTS: WeaponLoadoutProfile[] = [
+  { leve: 2, media: 1, pesada: 1 },
+  { leve: 3, media: 1, pesada: 0 },
+  { leve: 1, media: 2, pesada: 0 },
+  { leve: 4, media: 0, pesada: 0 },
+  { leve: 0, media: 3, pesada: 0 },
+  { leve: 0, media: 0, pesada: 2 },
+];
+
+export function resolveWeaponPorte(
+  category: WeaponEntry["category"],
+  slots = 1,
+): keyof WeaponLoadoutProfile {
+  if (category === "Leve") return "leve";
+  if (category === "Média") return "media";
+  if (category === "Pesada") return "pesada";
+  if (slots >= 3) return "pesada";
+  if (slots <= 1) return "leve";
+  return "media";
+}
+
+export function getWeaponCategoryCounts(weapons: WeaponEntry[]): WeaponLoadoutProfile {
+  const counts: WeaponLoadoutProfile = { leve: 0, media: 0, pesada: 0 };
+  for (const w of weapons) {
+    counts[resolveWeaponPorte(w.category, w.slots)] += 1;
+  }
+  return counts;
+}
+
+export function canAddWeaponCategory(
+  weapons: WeaponEntry[],
+  nextCategory: WeaponEntry["category"],
+  customSlots = 1,
+): { allowed: boolean; counts: WeaponLoadoutProfile; reason?: string } {
+  const counts = getWeaponCategoryCounts(weapons);
+  const next: WeaponLoadoutProfile = { ...counts };
+  const porte = resolveWeaponPorte(nextCategory, customSlots);
+  next[porte] += 1;
+
+  const allowed = ALLOWED_WEAPON_LOADOUTS.some(
+    (profile) =>
+      next.leve <= profile.leve && next.media <= profile.media && next.pesada <= profile.pesada,
+  );
+
+  if (allowed) {
+    return { allowed: true, counts };
+  }
+
+  const label = porte === "leve" ? "Leve" : porte === "media" ? "Média" : "Pesada";
+  return {
+    allowed: false,
+    counts,
+    reason: `Limite de armas atingido para porte ${label} (atual: ${counts.leve}L / ${counts.media}M / ${counts.pesada}P).`,
+  };
+}
+
+function normalizePrereqLookup(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function getMaxDieFromDisplay(displayDice: string): number {
+  let maxDie = 0;
+  for (const m of displayDice.matchAll(/\d*d(\d+)/gi)) {
+    const val = Number(m[1]);
+    if (val > maxDie) maxDie = val;
+  }
+  return maxDie;
+}
+
+/**
+ * Evaluates catalog ability prerequisites such as:
+ * - "3 em CAR"
+ * - "3 em DES ou 3 em VIT"
+ * - "3 em DES ou FOR, ou 1d8 em Mira ou Violência"
+ * - "4 em VIT ou 1d6 em Fortitude"
+ */
+export function evaluateAbilityPrerequisite(
+  sheet: CharacterSheet,
+  prerequisite?: string,
+  computedSkills?: ComputedSkillRow[],
+): { met: boolean; reason?: string } {
+  const raw = prerequisite?.trim();
+  if (!raw) return { met: true };
+
+  const skills = computedSkills ?? computeSkills(sheet);
+  // Normalize separators `, ou ` and ` ou ` into OR-clauses
+  const rawClauses = raw
+    .split(/,\s*ou\s+|\s+ou\s+/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  let lastAttrThreshold = 0;
+  let lastSkillDie = 0;
+
+  for (const clause of rawClauses) {
+    // 1. Explicit "N em ATTR"
+    const attrFull = clause.match(/(\d+)\s+em\s+(FOR|DES|MAG|VIT|INT|CAR)\b/i);
+    if (attrFull) {
+      const needed = Number(attrFull[1]);
+      const attr = attrFull[2].toUpperCase() as AttributeKey;
+      lastAttrThreshold = needed;
+      if ((sheet.attributes[attr] ?? 0) >= needed) {
+        return { met: true };
+      }
+      continue;
+    }
+
+    // 2. Elliptic "FOR" following "3 em DES ou FOR"
+    const attrOnly = clause.match(/^(FOR|DES|MAG|VIT|INT|CAR)$/i);
+    if (attrOnly && lastAttrThreshold > 0) {
+      const attr = attrOnly[1].toUpperCase() as AttributeKey;
+      if ((sheet.attributes[attr] ?? 0) >= lastAttrThreshold) {
+        return { met: true };
+      }
+      continue;
+    }
+
+    // 3. Explicit "1dX em <Skill>"
+    const skillFull = clause.match(/1d(\d+)\s+em\s+(.+)/i);
+    if (skillFull) {
+      const neededDie = Number(skillFull[1]);
+      const skillNameNorm = normalizePrereqLookup(skillFull[2]);
+      lastSkillDie = neededDie;
+      const row = skills.find((s) => normalizePrereqLookup(s.name) === skillNameNorm);
+      if (row && !row.blockedByTraining && getMaxDieFromDisplay(row.displayDice) >= neededDie) {
+        return { met: true };
+      }
+      continue;
+    }
+
+    // 4. Elliptic "<Skill>" following "1d8 em Mira ou Violência"
+    if (lastSkillDie > 0) {
+      const skillNameNorm = normalizePrereqLookup(clause);
+      const row = skills.find((s) => normalizePrereqLookup(s.name) === skillNameNorm);
+      if (row && !row.blockedByTraining && getMaxDieFromDisplay(row.displayDice) >= lastSkillDie) {
+        return { met: true };
+      }
+    }
+  }
+
+  return {
+    met: false,
+    reason: `Pré-requisito não cumprido: ${raw}`,
+  };
 }
 
 export function createNewCharacterSheet(params: {

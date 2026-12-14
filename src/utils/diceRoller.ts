@@ -326,3 +326,20 @@ export function rollWeaponDamage(
     rng,
   });
 }
+
+export function rollCustomTest(params: {
+  label: string;
+  expression: string;
+  category: DiceRollResult["category"];
+  critThreshold?: number | null;
+  note?: string;
+  rng?: RngFn;
+}): DiceRollResult {
+  return rollDiceExpression(params.expression, {
+    label: params.label,
+    category: params.category,
+    critThreshold: params.critThreshold ?? null,
+    note: params.note,
+    rng: params.rng,
+  });
+}
