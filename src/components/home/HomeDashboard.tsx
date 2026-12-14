@@ -23,6 +23,8 @@ import {
   getEffectiveMaxHpMn,
   getRaceById,
   getSubclassById,
+  groupAcceptedInvitesBySession,
+  isInviteForUser,
 } from "../../utils/calculations";
 import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 
@@ -74,8 +76,10 @@ export function HomeDashboard({
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const pendingInvites = incomingInvites.filter((i) => i.status === "pending");
-  const acceptedInvites = incomingInvites.filter((i) => i.status === "accepted");
+  const pendingInvites = incomingInvites.filter(
+    (i) => i.status === "pending" && isInviteForUser(i, user),
+  );
+  const groupedSessions = groupAcceptedInvitesBySession(incomingInvites, user);
 
   const resolveSelectedChar = (inviteId: string) => {
     const preferred = selectedCharByInvite[inviteId];
@@ -499,28 +503,24 @@ export function HomeDashboard({
       </section>
 
       {/* Active Linked Sessions */}
-      {acceptedInvites.length > 0 && (
+      {groupedSessions.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Crown size={18} style={{ color: "var(--accent)" }} />
             <h2 className="font-display text-lg font-bold">
-              Sessões em que Participo ({acceptedInvites.length})
+              Sessões em que Participo ({groupedSessions.length})
             </h2>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            {acceptedInvites.map((inv) => {
-              const linked = characters.find((c) => c.id === inv.characterId);
-              const sessionCount = acceptedInvites.filter(
-                (x) => x.sessionId === inv.sessionId,
-              ).length;
-              return (
-                <div
-                  key={inv.id}
-                  className="rpg-card flex flex-wrap items-center justify-between gap-2 p-4"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-display text-base font-bold">{inv.sessionTitle}</h3>
+            {groupedSessions.map((group) => (
+              <div
+                key={group.sessionId}
+                className="rpg-card flex flex-col justify-between gap-3 p-4"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-base font-bold">{group.sessionTitle}</h3>
+                    {group.isGm ? (
                       <span
                         className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                         style={{
@@ -528,48 +528,99 @@ export function HomeDashboard({
                           color: "var(--accent)",
                         }}
                       >
-                        {sessionCount}/{MAX_SHEETS_PER_SESSION} fichas
+                        Mestre • {group.allCharacterNames.length}{" "}
+                        {group.allCharacterNames.length === 1 ? "ficha" : "fichas"}
                       </span>
-                    </div>
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Mestre: <strong>{inv.gmNickname}</strong> • Personagem vinculado:{" "}
-                      <strong style={{ color: "var(--accent)" }}>
-                        {linked?.name ?? inv.characterName ?? "—"}
-                      </strong>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {linked && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectCharacter(linked)}
-                        className="rpg-btn-secondary text-xs"
+                    ) : (
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: "var(--accent-soft)",
+                          color: "var(--accent)",
+                        }}
                       >
-                        Abrir Ficha
-                      </button>
+                        {group.myLinks.length}/{MAX_SHEETS_PER_SESSION} fichas
+                      </span>
                     )}
-                    <button
-                      type="button"
-                      disabled={busyInviteId === inv.id}
-                      onClick={() => {
-                        setConfirmState({
-                          title: "Sair da Sessão",
-                          message: `Desvincular "${linked?.name ?? inv.characterName ?? "seu personagem"}" da sessão "${inv.sessionTitle}"?`,
-                          confirmLabel: "Desvincular",
-                          onConfirm: () => handleDecline(inv),
-                        });
-                      }}
-                      title="Sair desta sessão"
-                      className="rpg-btn-secondary flex items-center gap-1 text-xs"
-                      style={{ color: "var(--danger)" }}
-                    >
-                      <LogOut size={13} />
-                      Sair
-                    </button>
+                    {group.isGm && group.myLinks.length > 0 && (
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: "var(--success-soft)",
+                          color: "var(--success)",
+                        }}
+                      >
+                        {group.myLinks.length}/{MAX_SHEETS_PER_SESSION} minhas
+                      </span>
+                    )}
                   </div>
+
+                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Mestre: <strong>{group.gmNickname}</strong>
+                  </p>
+
+                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                    Fichas vinculadas:{" "}
+                    <strong style={{ color: "var(--accent)" }}>
+                      {group.allCharacterNames.length > 0
+                        ? group.allCharacterNames.join(", ")
+                        : "Nenhuma ficha vinculada"}
+                    </strong>
+                  </p>
                 </div>
-              );
-            })}
+
+                {group.myLinks.length > 0 && (
+                  <div
+                    className="space-y-1.5 border-t pt-2.5"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    {group.myLinks.map((inv) => {
+                      const linked = characters.find((c) => c.id === inv.characterId);
+                      const charLabel = linked?.name ?? inv.characterName ?? "Ficha";
+                      return (
+                        <div
+                          key={inv.id}
+                          className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                            {charLabel}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {linked && (
+                              <button
+                                type="button"
+                                onClick={() => onSelectCharacter(linked)}
+                                className="rpg-btn-secondary !px-2.5 !py-1 text-xs"
+                              >
+                                Abrir Ficha
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyInviteId === inv.id}
+                              onClick={() => {
+                                setConfirmState({
+                                  title: "Sair da Sessão",
+                                  message: `Desvincular "${charLabel}" da sessão "${group.sessionTitle}"?`,
+                                  confirmLabel: "Desvincular",
+                                  onConfirm: () => handleDecline(inv),
+                                });
+                              }}
+                              title={`Desvincular ${charLabel}`}
+                              className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-xs"
+                              style={{ color: "var(--danger)" }}
+                            >
+                              <LogOut size={13} />
+                              Sair
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </section>
       )}

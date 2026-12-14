@@ -13,7 +13,9 @@ import type {
   AttributeKey,
   CharacterSheet,
   ElementId,
+  SessionInvite,
   SkillId,
+  UserProfile,
   WeaponEntry,
 } from "../types/rpg";
 
@@ -871,4 +873,64 @@ export function filterAbilitiesByArchetype<T extends { archetype: ArchetypeId }>
   archetypeId: ArchetypeId,
 ): T[] {
   return catalog.filter((ab) => ab.archetype === archetypeId);
+}
+
+export interface GroupedSessionSummary {
+  sessionId: string;
+  sessionTitle: string;
+  gmId: string;
+  gmNickname: string;
+  isGm: boolean;
+  allCharacterNames: string[];
+  myLinks: SessionInvite[];
+}
+
+/**
+ * Verifica se um convite pertence à conta informada (por ID ou nickname).
+ */
+export function isInviteForUser(
+  inv: Pick<SessionInvite, "inviteeId" | "inviteeNickname">,
+  user: Pick<UserProfile, "id" | "nickname"> | null | undefined,
+): boolean {
+  if (!user) return false;
+  if (inv.inviteeId) return inv.inviteeId === user.id;
+  return inv.inviteeNickname.trim().toLowerCase() === user.nickname.trim().toLowerCase();
+}
+
+/**
+ * Agrupa vínculos aceitos por sessão para exibir apenas 1 card por sessão
+ * com lista por extenso dos nomes das fichas vinculadas.
+ */
+export function groupAcceptedInvitesBySession(
+  invites: readonly SessionInvite[],
+  user: Pick<UserProfile, "id" | "nickname"> | null | undefined,
+): GroupedSessionSummary[] {
+  const map = new Map<string, GroupedSessionSummary>();
+
+  for (const inv of invites) {
+    if (inv.status !== "accepted") continue;
+    let group = map.get(inv.sessionId);
+    if (!group) {
+      group = {
+        sessionId: inv.sessionId,
+        sessionTitle: inv.sessionTitle,
+        gmId: inv.gmId,
+        gmNickname: inv.gmNickname,
+        isGm: Boolean(user && inv.gmId === user.id),
+        allCharacterNames: [],
+        myLinks: [],
+      };
+      map.set(inv.sessionId, group);
+    }
+
+    const charName = inv.characterName?.trim();
+    if (charName && !group.allCharacterNames.includes(charName)) {
+      group.allCharacterNames.push(charName);
+    }
+    if (isInviteForUser(inv, user)) {
+      group.myLinks.push(inv);
+    }
+  }
+
+  return Array.from(map.values());
 }

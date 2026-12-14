@@ -168,5 +168,12 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByRole("button", { name: /Dark Fantasy/i })).toBeVisible();
     await page.getByRole("button", { name: /Dark Fantasy/i }).click();
     await expect(page.getByRole("button", { name: /Pergaminho/i })).toBeVisible();
+
+    // 7. Voltar à Página Inicial e validar card único da sessão com lista por extenso
+    await page.getByRole("button", { name: /Página Inicial/i }).click();
+    await expect(page.getByText(/Sessões em que Participo \(1\)/i)).toBeVisible();
+    await expect(
+      page.locator("p").filter({ hasText: /Fichas vinculadas:.*Kaelen E2E/i }),
+    ).toBeVisible();
   });
 });
