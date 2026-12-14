@@ -1096,15 +1096,6 @@ export const CLASSES: ClassDef[] = [
 ];
 
 export const SKILLS: SkillDef[] = [
-  // FOR
-  {
-    id: "violencia",
-    name: "Violência",
-    attribute: "FOR",
-    requiresTraining: true,
-    description: "Ataques corpo a corpo, força bruta e quebramento.",
-  },
-  // DES
   {
     id: "acrobacia",
     name: "Acrobacia",
@@ -1113,41 +1104,12 @@ export const SKILLS: SkillDef[] = [
     description: "Saltos, equilíbrio, quedas controladas e cambalhotas.",
   },
   {
-    id: "engenharia_acao",
-    name: "Engenharia (Ação)",
-    attribute: "DES",
+    id: "alquimia",
+    name: "Alquimia",
+    attribute: "INT",
     requiresTraining: true,
-    description: "Montar, desarmar ou operar mecanismos sob pressão.",
+    description: "Preparar poções, antídotos, venenos e bombas alquímicas.",
   },
-  {
-    id: "furtividade",
-    name: "Furtividade",
-    attribute: "DES",
-    requiresTraining: false,
-    description: "Esconder-se, mover-se em silêncio e emboscar.",
-  },
-  {
-    id: "ladinagem",
-    name: "Ladinagem",
-    attribute: "DES",
-    requiresTraining: false,
-    description: "Destrancar fechaduras, punguismo e prestidigitação.",
-  },
-  {
-    id: "mira",
-    name: "Mira",
-    attribute: "DES",
-    requiresTraining: true,
-    description: "Disparos com arcos, balestras, chicotes e arremessos.",
-  },
-  {
-    id: "reflexos",
-    name: "Reflexos",
-    attribute: "DES",
-    requiresTraining: false,
-    description: "Reagir a armadilhas, explosões e perigos súbitos.",
-  },
-  // MAG
   {
     id: "arcanismo",
     name: "Arcanismo",
@@ -1156,14 +1118,6 @@ export const SKILLS: SkillDef[] = [
     description: "Identificar magias, runas, artefatos e anomalias elementais.",
   },
   {
-    id: "feitico",
-    name: "Feitiço",
-    attribute: "MAG",
-    requiresTraining: true,
-    description: "Conjurar feitiços da Septarquia, Indizível e Ruptura.",
-  },
-  // VIT
-  {
     id: "atletismo",
     name: "Atletismo",
     attribute: "VIT",
@@ -1171,26 +1125,25 @@ export const SKILLS: SkillDef[] = [
     description: "Corrida prolongada, escalada, natação e esforço físico.",
   },
   {
-    id: "fortitude",
-    name: "Fortitude",
-    attribute: "VIT",
+    id: "coragem",
+    name: "Coragem",
+    attribute: "CAR",
     requiresTraining: false,
-    description: "Resistir a venenos, doenças, frio extremo e restrições.",
+    description: "Resistir ao medo, intimidação e horrores indizíveis.",
   },
   {
-    id: "sobrevivencia",
-    name: "Sobrevivência",
-    attribute: "VIT",
-    requiresTraining: false,
-    description: "Caça, abrigo, orientação em ermos e clima hostil.",
-  },
-  // INT
-  {
-    id: "alquimia",
-    name: "Alquimia",
-    attribute: "INT",
+    id: "empatia",
+    name: "Empatia",
+    attribute: "CAR",
     requiresTraining: true,
-    description: "Preparar poções, antídotos, venenos e bombas alquímicas.",
+    description: "Ler intenções, detectar mentiras e acalmar emoções.",
+  },
+  {
+    id: "engenharia_acao",
+    name: "Engenharia (Ação)",
+    attribute: "DES",
+    requiresTraining: true,
+    description: "Montar, desarmar ou operar mecanismos sob pressão.",
   },
   {
     id: "engenharia_intencao",
@@ -1214,11 +1167,81 @@ export const SKILLS: SkillDef[] = [
     description: "Rastrear vestígios, mapear rotas e achar passagens.",
   },
   {
+    id: "feitico",
+    name: "Feitiço",
+    attribute: "MAG",
+    requiresTraining: true,
+    description: "Conjurar feitiços da Septarquia, Indizível e Ruptura.",
+  },
+  {
+    id: "fortitude",
+    name: "Fortitude",
+    attribute: "VIT",
+    requiresTraining: false,
+    description: "Resistir a venenos, doenças, frio extremo e restrições.",
+  },
+  {
+    id: "furtividade",
+    name: "Furtividade",
+    attribute: "DES",
+    requiresTraining: false,
+    description: "Esconder-se, mover-se em silêncio e emboscar.",
+  },
+  {
+    id: "intimidacao",
+    name: "Intimidação",
+    attribute: "CAR",
+    requiresTraining: false,
+    description: "Coagir, ameaçar ou quebrar o moral de adversários.",
+  },
+  {
+    id: "ladinagem",
+    name: "Ladinagem",
+    attribute: "DES",
+    requiresTraining: false,
+    description: "Destrancar fechaduras, punguismo e prestidigitação.",
+  },
+  {
+    id: "lideranca",
+    name: "Liderança",
+    attribute: "CAR",
+    requiresTraining: false,
+    description: "Comandar grupos, organizar defesas e inspirar confiança.",
+  },
+  {
+    id: "mira",
+    name: "Mira",
+    attribute: "DES",
+    requiresTraining: true,
+    description: "Disparos com arcos, balestras, chicotes e arremessos.",
+  },
+  {
     id: "percepcao",
     name: "Percepção",
     attribute: "INT",
     requiresTraining: false,
     description: "Notar detalhes ocultos, emboscadas e pistas sutis.",
+  },
+  {
+    id: "persuasao",
+    name: "Persuasão",
+    attribute: "CAR",
+    requiresTraining: false,
+    description: "Negociar, convencer, barganhar e fazer diplomacia.",
+  },
+  {
+    id: "reflexos",
+    name: "Reflexos",
+    attribute: "DES",
+    requiresTraining: false,
+    description: "Reagir a armadilhas, explosões e perigos súbitos.",
+  },
+  {
+    id: "sobrevivencia",
+    name: "Sobrevivência",
+    attribute: "VIT",
+    requiresTraining: false,
+    description: "Caça, abrigo, orientação em ermos e clima hostil.",
   },
   {
     id: "socorro",
@@ -1234,41 +1257,12 @@ export const SKILLS: SkillDef[] = [
     requiresTraining: true,
     description: "Coordenar ações combinadas e assistências táticas.",
   },
-  // CAR
   {
-    id: "coragem",
-    name: "Coragem",
-    attribute: "CAR",
-    requiresTraining: false,
-    description: "Resistir ao medo, intimidação e horrores indizíveis.",
-  },
-  {
-    id: "empatia",
-    name: "Empatia",
-    attribute: "CAR",
+    id: "violencia",
+    name: "Violência",
+    attribute: "FOR",
     requiresTraining: true,
-    description: "Ler intenções, detectar mentiras e acalmar emoções.",
-  },
-  {
-    id: "intimidacao",
-    name: "Intimidação",
-    attribute: "CAR",
-    requiresTraining: false,
-    description: "Coagir, ameaçar ou quebrar o moral de adversários.",
-  },
-  {
-    id: "lideranca",
-    name: "Liderança",
-    attribute: "CAR",
-    requiresTraining: false,
-    description: "Comandar grupos, organizar defesas e inspirar confiança.",
-  },
-  {
-    id: "persuasao",
-    name: "Persuasão",
-    attribute: "CAR",
-    requiresTraining: false,
-    description: "Negociar, convencer, barganhar e fazer diplomacia.",
+    description: "Ataques corpo a corpo, força bruta e quebramento.",
   },
 ];
 
@@ -1368,4 +1362,86 @@ export const DICE_MERGE_REFERENCE = [
   { level: 40, rule: "1d4 + 1d6 → 1d10" },
   { level: 55, rule: "3d4 ou 2d6 → 1d12" },
   { level: 90, rule: "5d4 / 2d4+2d6 / 1d8+1d12 / 2d10 → 1d20" },
+];
+
+export interface FeiticeiroClassTestDef {
+  classId: "necromante" | "ilusionista" | "encantador" | "druida";
+  testName: string;
+  formulaLabel: string;
+  gdLabel: string;
+  mnCostLabel: string;
+  description: string;
+  bonuses?: string[];
+}
+
+export const FEITICEIRO_CLASS_TESTS: Record<
+  "necromante" | "ilusionista" | "encantador" | "druida",
+  FeiticeiroClassTestDef
+> = {
+  necromante: {
+    classId: "necromante",
+    testName: "Teste de Necromancia",
+    formulaLabel: "1d20 + Feitiço",
+    gdLabel: "GD 15 a 30",
+    mnCostLabel: "5 a 25 MN",
+    description:
+      "Para adquirir servo morto-vivo (o GD e o custo de Mana dependem do tamanho ou poder do servo, à mercê do Mestre).",
+  },
+  ilusionista: {
+    classId: "ilusionista",
+    testName: "Teste de Ilusão",
+    formulaLabel: "1d20 + Feitiço",
+    gdLabel: "GD 15",
+    mnCostLabel: "5 MN",
+    description:
+      "Para criar uma ilusão sensorial (visões, sons ou sensações irreais para confundir ou enganar oponentes).",
+  },
+  encantador: {
+    classId: "encantador",
+    testName: "Teste de Encantamento",
+    formulaLabel: "1d20 + Feitiço",
+    gdLabel: "GD 15",
+    mnCostLabel: "5 MN por item/arma",
+    description:
+      "Infunde Mana em armas, armaduras, escudos ou feitiços para fortalecer aliados ou enfraquecer oponentes.",
+    bonuses: [
+      "+1d base de dano em armas",
+      "+1d base de cura em feitiços",
+      "+5 RP em armaduras ou escudos",
+      "+1d base de bônus de perícia",
+    ],
+  },
+  druida: {
+    classId: "druida",
+    testName: "Teste de Transformação",
+    formulaLabel: "1d20 + Feitiço",
+    gdLabel: "GD 15",
+    mnCostLabel: "5, 10 ou 15 MN",
+    description:
+      "Para assumir a forma de um animal da tabela de Transformações Animalescas durante uma cena (1x/dia pela Forma Selvagem).",
+  },
+};
+
+export interface DruidWildShapeDef {
+  id: "aguia" | "camaleao" | "lobo" | "sapo" | "urso";
+  name: string;
+  hp: number;
+  mnCost: number;
+  attackTest: string;
+  damage: string;
+}
+
+export const DRUID_WILD_SHAPES: DruidWildShapeDef[] = [
+  { id: "aguia", name: "Águia", hp: 50, mnCost: 5, attackTest: "1d20 + 1d8", damage: "2d4" },
+  {
+    id: "camaleao",
+    name: "Camaleão",
+    hp: 30,
+    mnCost: 5,
+    attackTest: "1d20 + 1d4",
+    damage: "1d3",
+  },
+  { id: "lobo", name: "Lobo", hp: 70, mnCost: 10, attackTest: "1d20 + 1d10", damage: "1d12" },
+  { id: "sapo", name: "Sapo", hp: 20, mnCost: 5, attackTest: "1d20 + 1d6", damage: "1d6" },
+  { id: "urso", name: "Urso", hp: 130, mnCost: 15, attackTest: "1d20 + 1d12", damage: "2d10" },
 ];

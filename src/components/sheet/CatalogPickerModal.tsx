@@ -12,17 +12,26 @@ import { makeUuid, normalizeSearchText } from "../../services/dataService";
 import type {
   AbilityEntry,
   ArchetypeId,
+  CharacterSheet,
   ElementId,
   InventoryItem,
   SpellEntry,
   WeaponEntry,
 } from "../../types/rpg";
+import {
+  type ComputedSkillRow,
+  canAddWeaponCategory,
+  evaluateAbilityPrerequisite,
+  getWeaponCategoryCounts,
+} from "../../utils/calculations";
 
 export type PickerKind = "weapon" | "spell" | "item" | "ability";
 
 interface CatalogPickerModalProps {
   kind: PickerKind | null;
   archetypeId: ArchetypeId;
+  sheet?: CharacterSheet;
+  skillRows?: ComputedSkillRow[];
   onClose: () => void;
   onAddWeapon: (w: WeaponEntry) => void;
   onAddSpell: (s: SpellEntry) => void;
@@ -33,6 +42,8 @@ interface CatalogPickerModalProps {
 export function CatalogPickerModal({
   kind,
   archetypeId,
+  sheet,
+  skillRows,
   onClose,
   onAddWeapon,
   onAddSpell,
@@ -187,6 +198,9 @@ export function CatalogPickerModal({
   const handleSubmitCustom = (e: React.FormEvent) => {
     e.preventDefault();
     if (kind === "weapon" && cwName.trim()) {
+      const customSlots = Math.max(0, Number(cwSlots) || 0);
+      const check = canAddWeaponCategory(sheet?.weapons ?? [], "Personalizada", customSlots);
+      if (!check.allowed) return;
       onAddWeapon({
         id: makeUuid(),
         name: cwName.trim(),
@@ -194,7 +208,7 @@ export function CatalogPickerModal({
         attackTest: cwTest.trim() || "Violência",
         damage: cwDmg.trim() || "1d6",
         crit: cwCrit.trim() || "2x",
-        slots: Math.max(0, Number(cwSlots) || 0),
+        slots: customSlots,
         notes: cwNotes.trim(),
       });
       onClose();
@@ -233,18 +247,28 @@ export function CatalogPickerModal({
     }
   };
 
-  const renderAddBtn = (key: string, onClick: () => void) => {
+  const renderAddBtn = (
+    key: string,
+    onClick: () => void,
+    disabled = false,
+    disabledTitle?: string,
+  ) => {
     const count = addedCounts[key] ?? 0;
     return (
       <button
         type="button"
+        disabled={disabled}
+        title={disabled ? disabledTitle : undefined}
         onClick={() => {
+          if (disabled) return;
           onClick();
           markAdded(key);
         }}
-        className="rpg-btn-primary flex shrink-0 items-center gap-1 !px-2.5 !py-1.5 text-xs"
+        className="rpg-btn-primary flex shrink-0 items-center gap-1 !px-2.5 !py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-65"
       >
-        {count > 0 ? (
+        {disabled ? (
+          <span className="text-[10px]">Bloqueado</span>
+        ) : count > 0 ? (
           <>
             <Check size={13} />
             <span>+{count}</span>
@@ -297,7 +321,7 @@ export function CatalogPickerModal({
           </div>
 
           {tab === "catalog" && (
-            <div className="relative flex-1 max-w-xs">
+            <div className="relative w-full sm:w-auto sm:flex-1 sm:max-w-xs">
               <Search
                 size={14}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
@@ -373,36 +397,80 @@ export function CatalogPickerModal({
               )}
 
               {/* WEAPONS */}
-              {kind === "weapon" && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {filteredWeapons.map((w) => (
-                    <div
-                      key={w.name}
-                      className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-display text-sm font-bold">{w.name}</span>
-                          <span
-                            className="rounded px-1.5 py-0.5 text-[10px]"
-                            style={{
-                              backgroundColor: "var(--accent-soft)",
-                              color: "var(--accent)",
-                            }}
-                          >
-                            {w.category}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                          {w.attackTest} • <strong>{w.damage}</strong> • Crít {w.crit} • {w.slots}{" "}
-                          esp.
-                        </p>
+              {kind === "weapon" &&
+                (() => {
+                  const currentWeapons = sheet?.weapons ?? [];
+                  const counts = getWeaponCategoryCounts(currentWeapons);
+                  return (
+                    <div className="space-y-3">
+                      <div
+                        className="rounded-lg border px-3 py-2 text-xs"
+                        style={{
+                          borderColor: "var(--border-subtle)",
+                          backgroundColor: "var(--bg-surface-2)",
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        <strong style={{ color: "var(--accent)" }}>
+                          Armas atuais: {counts.leve} Leve(s) • {counts.media} Média(s) •{" "}
+                          {counts.pesada} Pesada(s)
+                        </strong>
+                        <span className="block text-[11px] sm:ml-2 sm:inline">
+                          Limites permitidos: 2L+1M+1P, 3L+1M, 1L+2M, 4L, 3M ou 2P.
+                        </span>
                       </div>
-                      {renderAddBtn(`w-${w.name}`, () => onAddWeapon({ ...w, id: makeUuid() }))}
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {filteredWeapons.map((w) => {
+                          const check = canAddWeaponCategory(currentWeapons, w.category, w.slots);
+                          return (
+                            <div
+                              key={w.name}
+                              className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
+                            >
+                              <div className="min-w-0">
+                                <div
+                                  className={`flex items-center gap-2 ${!check.allowed ? "opacity-75" : ""}`}
+                                >
+                                  <span className="font-display text-sm font-bold">{w.name}</span>
+                                  <span
+                                    className="rounded px-1.5 py-0.5 text-[10px]"
+                                    style={{
+                                      backgroundColor: "var(--accent-soft)",
+                                      color: "var(--accent)",
+                                    }}
+                                  >
+                                    {w.category}
+                                  </span>
+                                </div>
+                                <p
+                                  className={`mt-0.5 text-xs ${!check.allowed ? "opacity-75" : ""}`}
+                                  style={{ color: "var(--text-secondary)" }}
+                                >
+                                  {w.attackTest} • <strong>{w.damage}</strong> • Crít {w.crit} •{" "}
+                                  {w.slots} esp.
+                                </p>
+                                {!check.allowed && (
+                                  <p
+                                    className="mt-0.5 text-[10px] font-semibold"
+                                    style={{ color: "var(--danger)" }}
+                                  >
+                                    Limite atingido para porte {w.category}
+                                  </p>
+                                )}
+                              </div>
+                              {renderAddBtn(
+                                `w-${w.name}`,
+                                () => onAddWeapon({ ...w, id: makeUuid() }),
+                                !check.allowed,
+                                check.reason,
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  );
+                })()}
 
               {/* SPELLS */}
               {kind === "spell" && (
@@ -494,13 +562,18 @@ export function CatalogPickerModal({
                 <div className="space-y-2">
                   {filteredAbilities.map((ab) => {
                     const key = `a-${ab.archetype}-${ab.name}`;
+                    const prereqCheck = sheet
+                      ? evaluateAbilityPrerequisite(sheet, ab.prerequisite, skillRows)
+                      : { met: true };
                     return (
                       <div
                         key={key}
                         className="rpg-card-elevated flex items-center justify-between gap-3 p-3"
                       >
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="min-w-0">
+                          <div
+                            className={`flex flex-wrap items-center gap-1.5 ${!prereqCheck.met ? "opacity-75" : ""}`}
+                          >
                             <span className="font-display text-sm font-bold">{ab.name}</span>
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] uppercase"
@@ -535,25 +608,33 @@ export function CatalogPickerModal({
                           {ab.prerequisite && (
                             <p
                               className="mt-0.5 text-[11px] font-semibold"
-                              style={{ color: "var(--warning)" }}
+                              style={{
+                                color: prereqCheck.met ? "var(--success)" : "var(--danger)",
+                              }}
                             >
-                              Pré-requisito: {ab.prerequisite}
+                              {prereqCheck.met
+                                ? `Pré-requisito cumprido: ${ab.prerequisite}`
+                                : `Pré-requisito não cumprido: ${ab.prerequisite}`}
                             </p>
                           )}
                           <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
                             {ab.description}
                           </p>
                         </div>
-                        {renderAddBtn(key, () =>
-                          onAddAbility({
-                            id: makeUuid(),
-                            name: ab.name,
-                            source: "Arquétipo",
-                            kind: ab.kind,
-                            costMn: ab.costMn,
-                            prerequisite: ab.prerequisite,
-                            description: ab.description,
-                          }),
+                        {renderAddBtn(
+                          key,
+                          () =>
+                            onAddAbility({
+                              id: makeUuid(),
+                              name: ab.name,
+                              source: "Arquétipo",
+                              kind: ab.kind,
+                              costMn: ab.costMn,
+                              prerequisite: ab.prerequisite,
+                              description: ab.description,
+                            }),
+                          !prereqCheck.met,
+                          prereqCheck.reason,
                         )}
                       </div>
                     );
@@ -630,6 +711,18 @@ export function CatalogPickerModal({
                       className="rpg-input w-full"
                     />
                   </div>
+                  {(() => {
+                    const cwCheck = canAddWeaponCategory(
+                      sheet?.weapons ?? [],
+                      "Personalizada",
+                      Math.max(0, Number(cwSlots) || 0),
+                    );
+                    return !cwCheck.allowed ? (
+                      <p className="text-xs font-semibold" style={{ color: "var(--danger)" }}>
+                        {cwCheck.reason}
+                      </p>
+                    ) : null;
+                  })()}
                 </>
               )}
 
@@ -826,7 +919,18 @@ export function CatalogPickerModal({
                 <button type="button" onClick={onClose} className="rpg-btn-secondary text-sm">
                   Cancelar
                 </button>
-                <button type="submit" className="rpg-btn-primary flex items-center gap-1.5 text-sm">
+                <button
+                  type="submit"
+                  disabled={
+                    kind === "weapon" &&
+                    !canAddWeaponCategory(
+                      sheet?.weapons ?? [],
+                      "Personalizada",
+                      Math.max(0, Number(cwSlots) || 0),
+                    ).allowed
+                  }
+                  className="rpg-btn-primary flex items-center gap-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                >
                   <Sparkles size={14} />
                   Adicionar à Ficha
                 </button>

@@ -175,6 +175,20 @@ export interface CharacterBio {
   notes: string;
 }
 
+export type DruidFormId = "aguia" | "camaleao" | "lobo" | "sapo" | "urso";
+
+export interface NecromancerSoul {
+  id: string;
+  name: string;
+  tier: string;
+  gd: number;
+  mnCost: number;
+  hpCurrent: number;
+  hpMax: number;
+  summoned: boolean;
+  notes?: string;
+}
+
 export interface CharacterSheet {
   id: string;
   ownerId: string;
@@ -206,6 +220,8 @@ export interface CharacterSheet {
   inventoryExpanded: boolean;
   currencies: Currencies;
   bio: CharacterBio;
+  necromancerSouls?: NecromancerSoul[];
+  druidActiveForm?: { formId: DruidFormId; hpCurrent: number } | null;
   updatedAt: string;
 }
 
