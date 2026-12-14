@@ -79,6 +79,7 @@ import {
   rollWeaponDamage,
 } from "../../utils/diceRoller";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
+import { DiceRollModal } from "./DiceRollModal";
 import { FeiticeiroClassPanel, NecromancerSoulsPanel } from "./FeiticeiroClassPanel";
 
 export type SheetSubTab = "geral" | "combate" | "inventario" | "historia" | "almas";
@@ -1026,197 +1027,14 @@ export function CharacterSheetView({
       </section>
 
       {/* Virtual Dice Roll Pop-up Modal (closes only via "Fechar") */}
-      {rollModalOpen &&
-        rollHistory.length > 0 &&
-        (() => {
-          const latest = rollHistory[0];
-          const attackWeapon =
-            latest.category === "ataque" && latest.weaponId
-              ? sheet.weapons.find((w) => w.id === latest.weaponId)
-              : undefined;
-          return (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Resultado da Rolagem"
-              data-testid="dice-roll-panel"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-            >
-              <div
-                aria-live="polite"
-                className="rpg-card max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto p-5 shadow-2xl"
-                style={{
-                  borderColor: latest.isCrit
-                    ? "var(--success)"
-                    : latest.isFumble
-                      ? "var(--danger)"
-                      : "var(--border-strong)",
-                  borderTop: "3px solid var(--accent)",
-                }}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
-                    <Dices size={20} style={{ color: "var(--accent)" }} aria-hidden="true" />
-                    <div>
-                      <h3 className="font-display text-base font-bold">{latest.label}</h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span
-                          className="rounded px-2 py-0.5 text-xs font-semibold"
-                          style={{
-                            backgroundColor: "var(--bg-input)",
-                            color: "var(--text-secondary)",
-                          }}
-                        >
-                          {latest.formula}
-                        </span>
-                        {latest.isCrit && (
-                          <span
-                            className="rounded px-2 py-0.5 text-xs font-bold"
-                            style={{
-                              backgroundColor: "var(--success-soft)",
-                              color: "var(--success)",
-                            }}
-                          >
-                            CRÍTICO!
-                          </span>
-                        )}
-                        {latest.isFumble && (
-                          <span
-                            className="rounded px-2 py-0.5 text-xs font-bold"
-                            style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
-                          >
-                            FALHA CRÍTICA (1)
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div
-                    className="font-display shrink-0 rounded-md border px-3.5 py-1.5 text-2xl font-bold"
-                    style={{
-                      borderColor: "var(--accent)",
-                      backgroundColor: "var(--accent-soft)",
-                      color: "var(--accent)",
-                    }}
-                  >
-                    {latest.terms.length === 0 && latest.flatModifier === 0 ? "—" : latest.total}
-                  </div>
-                </div>
-
-                <div
-                  className="flex flex-wrap items-center gap-1.5 rounded-md border p-2.5 text-xs"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-surface)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  {latest.terms.map((t, idx) => (
-                    <span
-                      key={`${latest.id}-t-${idx}`}
-                      className="rounded px-2 py-0.5 text-xs font-medium"
-                      style={{ backgroundColor: "var(--bg-input)" }}
-                    >
-                      {t.sign < 0 ? "-" : idx > 0 ? "+" : ""}
-                      {t.count}d{t.sides}: [{t.rolls.join(", ")}]
-                    </span>
-                  ))}
-                  {latest.flatModifier !== 0 && (
-                    <span
-                      className="rounded px-2 py-0.5 text-xs font-medium"
-                      style={{ backgroundColor: "var(--bg-input)" }}
-                    >
-                      {latest.flatModifier > 0 ? `+${latest.flatModifier}` : latest.flatModifier}
-                    </span>
-                  )}
-                  {latest.note && (
-                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                      {latest.terms.length > 0 || latest.flatModifier !== 0 ? "• " : ""}
-                      {latest.note}
-                    </span>
-                  )}
-                </div>
-
-                {attackWeapon && (
-                  <div
-                    className="space-y-1.5 rounded-md border p-3"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      backgroundColor: "var(--bg-elevated)",
-                    }}
-                  >
-                    <p
-                      className="text-[11px] font-semibold uppercase"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      Rolar Dano da Arma ({attackWeapon.name})
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => pushRoll(rollWeaponDamage(attackWeapon, false))}
-                        className="rpg-btn-secondary flex items-center justify-center gap-1.5 text-xs"
-                      >
-                        <Swords size={14} /> Dano Normal
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => pushRoll(rollWeaponDamage(attackWeapon, true))}
-                        className="rpg-btn-primary flex items-center justify-center gap-1.5 text-xs"
-                      >
-                        <Flame size={14} /> Dano Crítico ({parseCritMultiplier(attackWeapon.crit)}x)
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {rollHistory.length > 1 && (
-                  <div
-                    className="max-h-28 space-y-1 overflow-y-auto border-t pt-2 text-[11px]"
-                    style={{ borderColor: "var(--border-subtle)" }}
-                  >
-                    <div className="font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
-                      Histórico Recente
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {rollHistory.slice(1).map((item) => (
-                        <span
-                          key={item.id}
-                          className="rounded px-2 py-0.5"
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            color: "var(--text-muted)",
-                          }}
-                        >
-                          {item.label}: <strong>{item.total}</strong> ({item.formula})
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  {rollHistory.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setRollHistory((prev) => prev.slice(0, 1))}
-                      className="rpg-btn-secondary !px-3 !py-1.5 text-xs"
-                    >
-                      Limpar Histórico
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setRollModalOpen(false)}
-                    className="rpg-btn-primary !px-4 !py-1.5 text-xs"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
+      <DiceRollModal
+        open={rollModalOpen}
+        rollHistory={rollHistory}
+        weapons={sheet.weapons}
+        onRollDamage={(weapon, isCrit) => pushRoll(rollWeaponDamage(weapon, isCrit))}
+        onClearHistory={() => setRollHistory((prev) => prev.slice(0, 1))}
+        onClose={() => setRollModalOpen(false)}
+      />
 
       {/* Sub-Navigation inside Sheet */}
       <div className="flex flex-wrap gap-2">
