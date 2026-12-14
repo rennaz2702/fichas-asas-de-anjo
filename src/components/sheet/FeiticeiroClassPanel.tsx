@@ -18,6 +18,7 @@ import { makeUuid } from "../../services/dataService";
 import type { CharacterSheet, DruidFormId, NecromancerSoul } from "../../types/rpg";
 import type { ComputedSkillRow } from "../../utils/calculations";
 import { type DiceRollResult, rollCustomTest } from "../../utils/diceRoller";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 
 interface FeiticeiroClassPanelProps {
   sheet: CharacterSheet;
@@ -333,6 +334,7 @@ export function NecromancerSoulsPanel({ souls, onChangeSouls }: NecromancerSouls
   const [mnCost, setMnCost] = useState("10");
   const [hpMax, setHpMax] = useState("40");
   const [notes, setNotes] = useState("");
+  const [soulToDelete, setSoulToDelete] = useState<NecromancerSoul | null>(null);
 
   const handleAddSoul = (e: React.FormEvent) => {
     e.preventDefault();
@@ -506,7 +508,7 @@ export function NecromancerSoulsPanel({ souls, onChangeSouls }: NecromancerSouls
 
                 <button
                   type="button"
-                  onClick={() => removeSoul(soul.id)}
+                  onClick={() => setSoulToDelete(soul)}
                   className="rpg-btn-secondary shrink-0 !p-1.5 text-xs"
                   aria-label={`Remover alma ${soul.name}`}
                   style={{ color: "var(--danger)" }}
@@ -561,6 +563,20 @@ export function NecromancerSoulsPanel({ souls, onChangeSouls }: NecromancerSouls
           ))}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={Boolean(soulToDelete)}
+        title="Libertar / Excluir Alma"
+        message={`Remover a alma armazenada "${soulToDelete?.name ?? ""}" do seu grimório?`}
+        confirmLabel="Remover Alma"
+        onCancel={() => setSoulToDelete(null)}
+        onConfirm={() => {
+          if (soulToDelete) {
+            removeSoul(soulToDelete.id);
+            setSoulToDelete(null);
+          }
+        }}
+      />
     </section>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { MAX_SHEETS_PER_SESSION } from "../../services/dataService";
 import type { CharacterSheet, SessionInvite } from "../../types/rpg";
 import {
   computeDefenses,
@@ -23,6 +24,7 @@ import {
   getRaceById,
   getSubclassById,
 } from "../../utils/calculations";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 
 interface HomeDashboardProps {
   characters: CharacterSheet[];
@@ -64,6 +66,13 @@ export function HomeDashboard({
     type: "ok" | "err";
     text: string;
   } | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const pendingInvites = incomingInvites.filter((i) => i.status === "pending");
   const acceptedInvites = incomingInvites.filter((i) => i.status === "accepted");
@@ -408,9 +417,12 @@ export function HomeDashboard({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (window.confirm(`Excluir permanentemente a ficha "${sheet.name}"?`)) {
-                            void onDeleteCharacter(sheet);
-                          }
+                          setConfirmState({
+                            title: "Excluir Ficha",
+                            message: `Excluir permanentemente a ficha "${sheet.name}"? Esta ação não pode ser desfeita.`,
+                            confirmLabel: "Excluir Ficha",
+                            onConfirm: () => onDeleteCharacter(sheet),
+                          });
                         }}
                         title="Excluir ficha"
                         className="rounded p-1.5 opacity-60 transition hover:opacity-100"
@@ -498,13 +510,27 @@ export function HomeDashboard({
           <div className="grid gap-3 md:grid-cols-2">
             {acceptedInvites.map((inv) => {
               const linked = characters.find((c) => c.id === inv.characterId);
+              const sessionCount = acceptedInvites.filter(
+                (x) => x.sessionId === inv.sessionId,
+              ).length;
               return (
                 <div
                   key={inv.id}
                   className="rpg-card flex flex-wrap items-center justify-between gap-2 p-4"
                 >
                   <div>
-                    <h3 className="font-display text-base font-bold">{inv.sessionTitle}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-base font-bold">{inv.sessionTitle}</h3>
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: "var(--accent-soft)",
+                          color: "var(--accent)",
+                        }}
+                      >
+                        {sessionCount}/{MAX_SHEETS_PER_SESSION} fichas
+                      </span>
+                    </div>
                     <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                       Mestre: <strong>{inv.gmNickname}</strong> • Personagem vinculado:{" "}
                       <strong style={{ color: "var(--accent)" }}>
@@ -526,13 +552,12 @@ export function HomeDashboard({
                       type="button"
                       disabled={busyInviteId === inv.id}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            `Desvincular seu personagem da sessão "${inv.sessionTitle}"?`,
-                          )
-                        ) {
-                          void handleDecline(inv);
-                        }
+                        setConfirmState({
+                          title: "Sair da Sessão",
+                          message: `Desvincular "${linked?.name ?? inv.characterName ?? "seu personagem"}" da sessão "${inv.sessionTitle}"?`,
+                          confirmLabel: "Desvincular",
+                          onConfirm: () => handleDecline(inv),
+                        });
                       }}
                       title="Sair desta sessão"
                       className="rpg-btn-secondary flex items-center gap-1 text-xs"
@@ -548,6 +573,27 @@ export function HomeDashboard({
           </div>
         </section>
       )}
+
+      <ConfirmDeleteModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message ?? ""}
+        confirmLabel={confirmState?.confirmLabel}
+        busy={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmState(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try {
+            await confirmState.onConfirm();
+            setConfirmState(null);
+          } finally {
+            setConfirmBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }

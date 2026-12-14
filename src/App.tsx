@@ -579,7 +579,10 @@ export default function App() {
                 ))}
 
               {activeTab === "gm" && (
-                <GmSessionsTab onOpenCloudConfig={() => setCloudModalOpen(true)} />
+                <GmSessionsTab
+                  onOpenCloudConfig={() => setCloudModalOpen(true)}
+                  myCharacters={characters}
+                />
               )}
 
               {activeTab === "map" && <EvermereMapTab />}

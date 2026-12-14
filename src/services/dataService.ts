@@ -12,6 +12,7 @@ export interface CloudConfig {
 }
 
 const CLOUD_CONFIG_STORAGE_KEY = "asas_de_anjo_cloud_config_v1";
+export const MAX_SHEETS_PER_SESSION = 5;
 
 const NICKNAME_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]|[.](?![.]))*[a-zA-Z0-9]$/;
 
