@@ -6,7 +6,13 @@ import type {
   SessionRecord,
   UserProfile,
 } from "../types/rpg";
-import { type CloudConfig, type DataService, makeUuid, validateNickname } from "./dataService";
+import {
+  type CloudConfig,
+  type DataService,
+  MAX_SHEETS_PER_SESSION,
+  makeUuid,
+  validateNickname,
+} from "./dataService";
 
 function nicknameToEmail(nickname: string): string {
   const slug = nickname
@@ -196,13 +202,6 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
     },
 
     async deleteCharacter(characterId: string, userId: string): Promise<void> {
-      // Defensive reset in case DB trigger wasn't applied yet
-      await supabase
-        .from("session_invites")
-        .update({ status: "pending", character_id: null, character_name: null })
-        .eq("character_id", characterId)
-        .eq("invitee_id", userId);
-
       const { error } = await supabase
         .from("characters")
         .delete()
@@ -286,20 +285,22 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
       inviteeNickname: string,
     ): Promise<SessionInvite> {
       const cleanNick = validateNickname(inviteeNickname);
-      if (cleanNick.toLowerCase() === session.gmNickname.trim().toLowerCase()) {
-        throw new Error("Você já é o Mestre desta sessão.");
-      }
 
-      const { data: existing } = await supabase
+      const { data: existingRows } = await supabase
         .from("session_invites")
         .select("id, status")
         .eq("session_id", session.id)
         .eq("invitee_nickname_lower", cleanNick.toLowerCase())
-        .in("status", ["pending", "accepted"])
-        .maybeSingle();
+        .in("status", ["pending", "accepted"]);
 
-      if (existing) {
-        throw new Error(`Já existe um convite ativo para "${cleanNick}" nesta sessão.`);
+      const rows = existingRows ?? [];
+      if (rows.some((r) => r.status === "pending")) {
+        throw new Error(`Já existe um convite pendente para "${cleanNick}" nesta sessão.`);
+      }
+      if (rows.filter((r) => r.status === "accepted").length >= MAX_SHEETS_PER_SESSION) {
+        throw new Error(
+          `"${cleanNick}" já atingiu o limite de ${MAX_SHEETS_PER_SESSION} fichas vinculadas nesta missão.`,
+        );
       }
 
       const { data: targetProfile } = await supabase
@@ -307,10 +308,6 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
         .select("id, nickname")
         .eq("nickname_lower", cleanNick.toLowerCase())
         .maybeSingle();
-
-      if (targetProfile?.id === session.gmId) {
-        throw new Error("Você já é o Mestre desta sessão.");
-      }
 
       const { data, error } = await supabase
         .from("session_invites")
@@ -329,7 +326,7 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
 
       if (error) {
         if (error.message.toLowerCase().includes("unique") || error.code === "23505") {
-          throw new Error(`Já existe um convite ativo para "${cleanNick}" nesta sessão.`);
+          throw new Error(`Já existe um convite pendente para "${cleanNick}" nesta sessão.`);
         }
         throw new Error(error.message);
       }
@@ -341,12 +338,11 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
       if (error) throw new Error(error.message);
     },
 
-    async listIncomingInvites(user: UserProfile): Promise<SessionInvite[]> {
-      // RLS scopes rows strictly to the authenticated player (by invitee_id or unclaimed nickname_lower)
+    async listIncomingInvites(_user: UserProfile): Promise<SessionInvite[]> {
+      // RLS scopes rows strictly to the authenticated user (by invitee_id or unclaimed nickname_lower)
       const { data, error } = await supabase
         .from("session_invites")
         .select("*")
-        .neq("gm_id", user.id)
         .order("created_at", { ascending: false });
 
       if (error) throw new Error(error.message);

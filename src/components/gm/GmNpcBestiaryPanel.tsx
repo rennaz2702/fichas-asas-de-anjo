@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BESTIARY_PRESETS } from "../../data/bestiary";
 import { ATTRIBUTE_LIST } from "../../data/rules";
 import type { AttributeKey, GmNpcAttack, GmNpcEntry } from "../../types/rpg";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 
 interface GmNpcBestiaryPanelProps {
   userId: string;
@@ -75,6 +76,11 @@ export function GmNpcBestiaryPanel({ userId }: GmNpcBestiaryPanelProps) {
   const [mnMax, setMnMax] = useState(30);
   const [attributes, setAttributes] = useState<Record<AttributeKey, number>>(createEmptyAttributes);
   const [attacks, setAttacks] = useState<GmNpcAttack[]>([createEmptyAttack()]);
+  const [confirmDelete, setConfirmDelete] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -435,7 +441,14 @@ export function GmNpcBestiaryPanel({ userId }: GmNpcBestiaryPanelProps) {
                   {attacks.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => setAttacks((prev) => prev.filter((x) => x.id !== atk.id))}
+                      onClick={() =>
+                        setConfirmDelete({
+                          title: "Excluir Golpe",
+                          message: `Remover o golpe "${atk.name || `#${idx + 1}`}" desta criatura?`,
+                          onConfirm: () =>
+                            setAttacks((prev) => prev.filter((x) => x.id !== atk.id)),
+                        })
+                      }
                       aria-label={`Remover golpe ${idx + 1}`}
                       className="rounded p-1 opacity-70 hover:opacity-100"
                       style={{ color: "var(--danger)" }}
@@ -514,10 +527,14 @@ export function GmNpcBestiaryPanel({ userId }: GmNpcBestiaryPanelProps) {
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm(`Remover "${entry.name}"?`)) {
-                          persistEntries(entries.filter((x) => x.id !== entry.id));
-                          if (editingId === entry.id) resetForm();
-                        }
+                        setConfirmDelete({
+                          title: "Excluir Criatura / NPC",
+                          message: `Remover "${entry.name}" da lista do Mestre?`,
+                          onConfirm: () => {
+                            persistEntries(entries.filter((x) => x.id !== entry.id));
+                            if (editingId === entry.id) resetForm();
+                          },
+                        });
                       }}
                       title="Remover ficha resumida"
                       aria-label={`Remover ${entry.name}`}
@@ -645,6 +662,16 @@ export function GmNpcBestiaryPanel({ userId }: GmNpcBestiaryPanelProps) {
           </div>
         )}
       </section>
+      <ConfirmDeleteModal
+        open={Boolean(confirmDelete)}
+        title={confirmDelete?.title}
+        message={confirmDelete?.message ?? ""}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          confirmDelete?.onConfirm();
+          setConfirmDelete(null);
+        }}
+      />
     </div>
   );
 }

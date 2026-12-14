@@ -79,6 +79,7 @@ import {
   rollWeaponAttack,
   rollWeaponDamage,
 } from "../../utils/diceRoller";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
 import { DiceRollModal } from "./DiceRollModal";
 import { FeiticeiroClassPanel, NecromancerSoulsPanel } from "./FeiticeiroClassPanel";
@@ -193,6 +194,11 @@ export function CharacterSheetView({
 }: CharacterSheetViewProps) {
   const [editMode, setEditMode] = useState(false);
   const [pickerKind, setPickerKind] = useState<PickerKind | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
   const [editingWeaponId, setEditingWeaponId] = useState<string | null>(null);
   const [weaponDraft, setWeaponDraft] = useState<WeaponEntry | null>(null);
   const [editingAbilityId, setEditingAbilityId] = useState<string | null>(null);
@@ -1612,11 +1618,16 @@ export function CharacterSheetView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm(`Remover a arma "${w.name}" da ficha?`)) {
-                              updateSheet({ weapons: sheet.weapons.filter((x) => x.id !== w.id) });
-                            }
-                          }}
+                          onClick={() =>
+                            setConfirmDelete({
+                              title: "Excluir Arma",
+                              message: `Remover a arma "${w.name}" da ficha?`,
+                              onConfirm: () =>
+                                updateSheet({
+                                  weapons: sheet.weapons.filter((x) => x.id !== w.id),
+                                }),
+                            })
+                          }
                           title="Remover arma"
                           className="rounded p-1 opacity-70 hover:opacity-100"
                           style={{ color: "var(--danger)" }}
@@ -1708,13 +1719,16 @@ export function CharacterSheetView({
                               </div>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  if (window.confirm(`Remover o feitiço "${s.name}"?`)) {
-                                    updateSheet({
-                                      spells: sheet.spells.filter((x) => x.id !== s.id),
-                                    });
-                                  }
-                                }}
+                                onClick={() =>
+                                  setConfirmDelete({
+                                    title: "Excluir Feitiço",
+                                    message: `Remover o feitiço "${s.name}" da ficha?`,
+                                    onConfirm: () =>
+                                      updateSheet({
+                                        spells: sheet.spells.filter((x) => x.id !== s.id),
+                                      }),
+                                  })
+                                }
                                 title="Remover feitiço"
                                 className="rounded p-1 opacity-70 hover:opacity-100"
                                 style={{ color: "var(--danger)" }}
@@ -2011,13 +2025,16 @@ export function CharacterSheetView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`Remover a habilidade "${ab.name}"?`)) {
-                            updateSheet({
-                              abilities: sheet.abilities.filter((x) => x.id !== ab.id),
-                            });
-                          }
-                        }}
+                        onClick={() =>
+                          setConfirmDelete({
+                            title: "Excluir Habilidade",
+                            message: `Remover a habilidade "${ab.name}" da ficha?`,
+                            onConfirm: () =>
+                              updateSheet({
+                                abilities: sheet.abilities.filter((x) => x.id !== ab.id),
+                              }),
+                          })
+                        }
                         title="Remover habilidade"
                         aria-label={`Remover ${ab.name}`}
                         className="rounded p-1 opacity-60 hover:opacity-100"
@@ -2270,13 +2287,16 @@ export function CharacterSheetView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`Remover "${item.name}" do inventário?`)) {
-                            updateSheet({
-                              inventory: sheet.inventory.filter((x) => x.id !== item.id),
-                            });
-                          }
-                        }}
+                        onClick={() =>
+                          setConfirmDelete({
+                            title: "Excluir Item do Inventário",
+                            message: `Remover "${item.name}" do inventário?`,
+                            onConfirm: () =>
+                              updateSheet({
+                                inventory: sheet.inventory.filter((x) => x.id !== item.id),
+                              }),
+                          })
+                        }
                         title="Remover item"
                         aria-label={`Remover ${item.name}`}
                         className="ml-1 flex min-h-[36px] min-w-[36px] items-center justify-center rounded p-1.5"
@@ -2668,6 +2688,17 @@ export function CharacterSheetView({
         onAddSpell={(s) => updateSheet({ spells: [...sheet.spells, s] })}
         onAddItem={handleAddItem}
         onAddAbility={(ab) => updateSheet({ abilities: [...sheet.abilities, ab] })}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(confirmDelete)}
+        title={confirmDelete?.title}
+        message={confirmDelete?.message ?? ""}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          confirmDelete?.onConfirm();
+          setConfirmDelete(null);
+        }}
       />
     </div>
   );

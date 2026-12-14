@@ -126,16 +126,51 @@ create table if not exists public.session_invites (
   character_name text,
   status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
   created_at timestamptz not null default now(),
-  constraint fk_invite_session_gm foreign key (session_id, gm_id) references public.sessions(id, gm_id) on delete cascade,
-  constraint chk_invite_not_self check (invitee_id is null or invitee_id <> gm_id)
+  constraint fk_invite_session_gm foreign key (session_id, gm_id) references public.sessions(id, gm_id) on delete cascade
 );
+
+alter table public.session_invites drop constraint if exists chk_invite_not_self;
 
 create index if not exists idx_invites_session on public.session_invites(session_id);
 create index if not exists idx_invites_invitee_lower on public.session_invites(invitee_nickname_lower);
 create index if not exists idx_invites_character on public.session_invites(character_id);
-create unique index if not exists idx_invites_unique_active
+drop index if exists public.idx_invites_unique_active;
+create unique index if not exists idx_invites_unique_pending
   on public.session_invites(session_id, invitee_nickname_lower)
-  where status in ('pending', 'accepted');
+  where status = 'pending';
+create unique index if not exists idx_invites_unique_accepted_char
+  on public.session_invites(session_id, character_id)
+  where status = 'accepted' and character_id is not null;
+
+-- Limita até 5 fichas vinculadas por conta em uma única missão
+create or replace function public.enforce_session_invite_limits()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  if new.status = 'accepted' then
+    select count(*) into v_count
+      from public.session_invites si
+     where si.session_id = new.session_id
+       and si.invitee_nickname_lower = lower(trim(new.invitee_nickname))
+       and si.status = 'accepted'
+       and si.id <> new.id;
+    if v_count >= 5 then
+      raise exception 'Limite de 5 fichas por conta nesta missão atingido.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_session_invites_limit on public.session_invites;
+create trigger trg_session_invites_limit
+  before insert or update on public.session_invites
+  for each row execute function public.enforce_session_invite_limits();
 
 -- Sincroniza character_name automaticamente quando o nome da ficha mudar
 create or replace function public.sync_invite_character_name()
@@ -167,6 +202,15 @@ security definer
 set search_path = public
 as $$
 begin
+  delete from public.session_invites si
+   where si.character_id = old.id
+     and exists (
+       select 1 from public.session_invites p
+        where p.session_id = si.session_id
+          and p.invitee_nickname_lower = si.invitee_nickname_lower
+          and p.status = 'pending'
+          and p.id <> si.id
+     );
   update public.session_invites
      set character_id = null,
          character_name = null,
@@ -408,7 +452,6 @@ as $$
     and p.nickname_lower like (
       replace(replace(replace(lower(trim(query_text)), '\', '\\'), '%', '\%'), '_', '\_') || '%'
     ) escape '\'
-    and p.id <> auth.uid()
   order by p.nickname
   limit 8;
 $$;
@@ -427,6 +470,8 @@ declare
   v_profile public.profiles%rowtype;
   v_char public.characters%rowtype;
   v_invite public.session_invites%rowtype;
+  v_pending_id uuid;
+  v_accepted_count integer;
 begin
   if auth.uid() is null then
     raise exception 'Usuário não autenticado.';
@@ -436,9 +481,6 @@ begin
    where upper(trim(join_code)) = upper(trim(code_text));
   if not found then
     raise exception 'Código de mesa não encontrado.';
-  end if;
-  if v_session.gm_id = auth.uid() then
-    raise exception 'Você é o Mestre desta mesa.';
   end if;
 
   select * into v_profile from public.profiles where id = auth.uid();
@@ -451,21 +493,51 @@ begin
     raise exception 'Selecione uma ficha sua para entrar na mesa.';
   end if;
 
-  insert into public.session_invites (
-    session_id, session_title, session_description, gm_id, gm_nickname,
-    invitee_nickname, invitee_id, character_id, character_name, status
-  )
-  values (
-    v_session.id, v_session.title, v_session.description, v_session.gm_id, v_session.gm_nickname,
-    v_profile.nickname, auth.uid(), v_char.id, v_char.name, 'accepted'
-  )
-  on conflict (session_id, invitee_nickname_lower) where status in ('pending', 'accepted')
-  do update set
-    invitee_id = auth.uid(),
-    character_id = v_char.id,
-    character_name = v_char.name,
-    status = 'accepted'
-  returning * into v_invite;
+  if exists (
+    select 1 from public.session_invites si
+     where si.session_id = v_session.id
+       and si.character_id = v_char.id
+       and si.status = 'accepted'
+  ) then
+    raise exception 'Esta ficha já está vinculada a esta missão.';
+  end if;
+
+  select count(*) into v_accepted_count
+    from public.session_invites si
+   where si.session_id = v_session.id
+     and si.invitee_nickname_lower = v_profile.nickname_lower
+     and si.status = 'accepted';
+
+  if v_accepted_count >= 5 then
+    raise exception 'Limite de 5 fichas por conta nesta missão atingido.';
+  end if;
+
+  select si.id into v_pending_id
+    from public.session_invites si
+   where si.session_id = v_session.id
+     and si.invitee_nickname_lower = v_profile.nickname_lower
+     and si.status = 'pending'
+   limit 1;
+
+  if v_pending_id is not null then
+    update public.session_invites
+       set invitee_id = auth.uid(),
+           character_id = v_char.id,
+           character_name = v_char.name,
+           status = 'accepted'
+     where id = v_pending_id
+    returning * into v_invite;
+  else
+    insert into public.session_invites (
+      session_id, session_title, session_description, gm_id, gm_nickname,
+      invitee_nickname, invitee_id, character_id, character_name, status
+    )
+    values (
+      v_session.id, v_session.title, v_session.description, v_session.gm_id, v_session.gm_nickname,
+      v_profile.nickname, auth.uid(), v_char.id, v_char.name, 'accepted'
+    )
+    returning * into v_invite;
+  end if;
 
   return v_invite;
 end;

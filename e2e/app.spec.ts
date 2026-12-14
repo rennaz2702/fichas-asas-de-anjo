@@ -130,6 +130,9 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByRole("button", { name: /Criar Sessão/i }).click();
     await expect(page.getByRole("heading", { name: "Mesa E2E Hereforge" })).toBeVisible();
     await expect(page.getByText(/Código: ANJO-/i)).toBeVisible();
+    await expect(page.getByText(/Vincular Ficha da Minha Conta \(0\/5\)/i)).toBeVisible();
+    await page.getByRole("button", { name: /Vincular Minha Ficha/i }).click();
+    await expect(page.getByText(/Aventureiros Vinculados \(1\)/i)).toBeVisible();
     await page.getByRole("button", { name: /Bestiário & NPCs/i }).click();
     await page.getByLabel("Criatura do Bestiário").selectOption("nereth");
     await page.getByRole("button", { name: /Salvar na Lista do Mestre/i }).click();
@@ -137,6 +140,10 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.locator("article").filter({ hasText: "Nereth" }).getByText("EP 60"),
     ).toBeVisible();
+    await page.getByLabel("Remover Nereth").click();
+    await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
+    await page.getByTestId("confirm-delete-modal").getByRole("button", { name: "Excluir" }).click();
+    await expect(page.getByRole("heading", { name: "Nereth" })).toHaveCount(0);
 
     // 5. Mapa de Evermere + Imagem nítida + Busca + Zoom
     await page.getByRole("button", { name: /Mapa de Evermere/i }).click();

@@ -5,7 +5,12 @@ import type {
   SessionRecord,
   UserProfile,
 } from "../types/rpg";
-import { type DataService, makeUuid, validateNickname } from "./dataService";
+import {
+  type DataService,
+  MAX_SHEETS_PER_SESSION,
+  makeUuid,
+  validateNickname,
+} from "./dataService";
 
 interface StoredLocalUser extends UserProfile {
   passwordHash: string;
@@ -303,18 +308,27 @@ export function createLocalDataService(): DataService {
       if (!cleanNick) {
         throw new Error("Digite o nickname do jogador para convidar.");
       }
-      if (normalizeNickname(cleanNick) === normalizeNickname(session.gmNickname)) {
-        throw new Error("Você já é o Mestre desta sessão.");
-      }
       const db = loadDb();
-      const duplicate = db.invites.find(
+      const normClean = normalizeNickname(cleanNick);
+      const pendingDup = db.invites.find(
         (i) =>
           i.sessionId === session.id &&
-          normalizeNickname(i.inviteeNickname) === normalizeNickname(cleanNick) &&
-          i.status !== "declined",
+          normalizeNickname(i.inviteeNickname) === normClean &&
+          i.status === "pending",
       );
-      if (duplicate) {
-        throw new Error(`Já existe um convite ativo para "${cleanNick}" nesta sessão.`);
+      if (pendingDup) {
+        throw new Error(`Já existe um convite pendente para "${cleanNick}" nesta sessão.`);
+      }
+      const acceptedCount = db.invites.filter(
+        (i) =>
+          i.sessionId === session.id &&
+          normalizeNickname(i.inviteeNickname) === normClean &&
+          i.status === "accepted",
+      ).length;
+      if (acceptedCount >= MAX_SHEETS_PER_SESSION) {
+        throw new Error(
+          `"${cleanNick}" já atingiu o limite de ${MAX_SHEETS_PER_SESSION} fichas vinculadas nesta missão.`,
+        );
       }
       // Remove stale declined invite for same nickname so the UI stays clean
       db.invites = db.invites.filter(
@@ -392,6 +406,29 @@ export function createLocalDataService(): DataService {
         if (!character || character.ownerId !== user.id) {
           throw new Error("Selecione uma ficha de sua autoria para vincular à sessão.");
         }
+        const alreadyLinked = db.invites.some(
+          (i) =>
+            i.id !== inv.id &&
+            i.sessionId === inv.sessionId &&
+            i.status === "accepted" &&
+            i.characterId === character.id,
+        );
+        if (alreadyLinked) {
+          throw new Error("Esta ficha já está vinculada a esta missão.");
+        }
+        const acceptedCount = db.invites.filter(
+          (i) =>
+            i.id !== inv.id &&
+            i.sessionId === inv.sessionId &&
+            i.status === "accepted" &&
+            (i.inviteeId === user.id ||
+              (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm)),
+        ).length;
+        if (acceptedCount >= MAX_SHEETS_PER_SESSION) {
+          throw new Error(
+            `Limite de ${MAX_SHEETS_PER_SESSION} fichas por conta nesta missão atingido.`,
+          );
+        }
       }
       inv.inviteeId = user.id;
       inv.inviteeNickname = user.nickname;
@@ -425,16 +462,41 @@ export function createLocalDataService(): DataService {
       if (!target) {
         throw new Error("Código de mesa não encontrado.");
       }
-      if (target.gmId === user.id) {
-        throw new Error("Você é o Mestre desta mesa.");
+      const norm = normalizeNickname(user.nickname);
+      const alreadyLinked = db.invites.some(
+        (i) =>
+          i.sessionId === target.id && i.status === "accepted" && i.characterId === character.id,
+      );
+      if (alreadyLinked) {
+        throw new Error("Esta ficha já está vinculada a esta missão.");
       }
-      const existing = db.invites.find((i) => i.sessionId === target.id && i.inviteeId === user.id);
-      if (existing) {
-        existing.status = "accepted";
-        existing.characterId = character.id;
-        existing.characterName = character.name;
+      const acceptedCount = db.invites.filter(
+        (i) =>
+          i.sessionId === target.id &&
+          i.status === "accepted" &&
+          (i.inviteeId === user.id ||
+            (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm)),
+      ).length;
+      if (acceptedCount >= MAX_SHEETS_PER_SESSION) {
+        throw new Error(
+          `Limite de ${MAX_SHEETS_PER_SESSION} fichas por conta nesta missão atingido.`,
+        );
+      }
+      const pendingInvite = db.invites.find(
+        (i) =>
+          i.sessionId === target.id &&
+          i.status === "pending" &&
+          (i.inviteeId === user.id ||
+            (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm)),
+      );
+      if (pendingInvite) {
+        pendingInvite.inviteeId = user.id;
+        pendingInvite.inviteeNickname = user.nickname;
+        pendingInvite.status = "accepted";
+        pendingInvite.characterId = character.id;
+        pendingInvite.characterName = character.name;
         saveDb(db);
-        return existing;
+        return pendingInvite;
       }
       const invite: SessionInvite = {
         id: makeUuid(),

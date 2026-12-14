@@ -21,7 +21,13 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { ATTRIBUTE_LIST, CONDITIONS } from "../../data/rules";
-import type { SessionInvite, SessionLinkedMember, SessionRecord } from "../../types/rpg";
+import { MAX_SHEETS_PER_SESSION } from "../../services/dataService";
+import type {
+  CharacterSheet,
+  SessionInvite,
+  SessionLinkedMember,
+  SessionRecord,
+} from "../../types/rpg";
 import {
   computeDefenses,
   computeInventoryStats,
@@ -32,13 +38,15 @@ import {
   getSubclassById,
   resolveEffectiveMovement,
 } from "../../utils/calculations";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 import { GmNpcBestiaryPanel } from "./GmNpcBestiaryPanel";
 
 interface GmSessionsTabProps {
   onOpenCloudConfig: () => void;
+  myCharacters?: CharacterSheet[];
 }
 
-export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
+export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessionsTabProps) {
   const { user, service } = useAuth();
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -60,6 +68,15 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [sendingInvite, setSendingInvite] = useState(false);
   const [inviteMsg, setInviteMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [selfCharId, setSelfCharId] = useState("");
+  const [linkingSelf, setLinkingSelf] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   // Expanded skills panel per linked player
   const [gmSubTab, setGmSubTab] = useState<"sessions" | "bestiary">("sessions");
@@ -197,17 +214,21 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
     }
   };
 
-  const handleDeleteSession = async (session: SessionRecord) => {
-    if (!window.confirm(`Excluir a sessão "${session.title}" e todos os convites vinculados?`)) {
-      return;
-    }
-    setGmError("");
-    try {
-      await service.deleteSession(session.id, user.id);
-      await loadSessions();
-    } catch (err) {
-      setGmError(err instanceof Error ? err.message : "Erro ao excluir sessão.");
-    }
+  const handleDeleteSession = (session: SessionRecord) => {
+    setConfirmState({
+      title: "Excluir Sessão",
+      message: `Excluir a sessão "${session.title}" e todos os convites vinculados?`,
+      confirmLabel: "Excluir Sessão",
+      onConfirm: async () => {
+        setGmError("");
+        try {
+          await service.deleteSession(session.id, user.id);
+          await loadSessions();
+        } catch (err) {
+          setGmError(err instanceof Error ? err.message : "Erro ao excluir sessão.");
+        }
+      },
+    });
   };
 
   const handleSendInvite = async (e: React.FormEvent) => {
@@ -236,18 +257,55 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
     }
   };
 
-  const handleCancelInvite = async (inv: SessionInvite) => {
-    const msg =
-      inv.status === "accepted"
+  const handleCancelInvite = (inv: SessionInvite) => {
+    const isAccepted = inv.status === "accepted";
+    setConfirmState({
+      title: isAccepted ? "Remover Ficha da Sessão" : "Cancelar Convite",
+      message: isAccepted
         ? `Remover @${inv.inviteeNickname} (${inv.characterName ?? "Ficha"}) desta sessão?`
-        : `Cancelar o convite de @${inv.inviteeNickname}?`;
-    if (!window.confirm(msg)) return;
-    setGmError("");
+        : `Cancelar o convite de @${inv.inviteeNickname}?`,
+      confirmLabel: isAccepted ? "Remover" : "Cancelar Convite",
+      onConfirm: async () => {
+        setGmError("");
+        try {
+          await service.cancelSessionInvite(inv.id, user.id);
+          await loadSelectedSessionDetails();
+        } catch (err) {
+          setGmError(err instanceof Error ? err.message : "Erro ao remover convite.");
+        }
+      },
+    });
+  };
+
+  const handleLinkOwnCharacter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSession || !service.joinSessionByCode || linkingSelf) return;
+    const linkedIds = new Set(
+      invites
+        .filter((i) => i.status === "accepted" && i.characterId)
+        .map((i) => i.characterId as string),
+    );
+    const available = myCharacters.filter((c) => !linkedIds.has(c.id));
+    const chosen = available.find((c) => c.id === selfCharId) ?? available[0];
+    if (!chosen) return;
+
+    setInviteMsg(null);
+    setLinkingSelf(true);
     try {
-      await service.cancelSessionInvite(inv.id, user.id);
+      await service.joinSessionByCode(selectedSession.joinCode ?? "", user, chosen);
+      setInviteMsg({
+        type: "ok",
+        text: `Sua ficha "${chosen.name}" foi vinculada à sessão!`,
+      });
+      setSelfCharId("");
       await loadSelectedSessionDetails();
     } catch (err) {
-      setGmError(err instanceof Error ? err.message : "Erro ao remover convite.");
+      setInviteMsg({
+        type: "err",
+        text: err instanceof Error ? err.message : "Erro ao vincular ficha do Mestre.",
+      });
+    } finally {
+      setLinkingSelf(false);
     }
   };
 
@@ -557,6 +615,79 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
                     </p>
                   )}
 
+                  {service.joinSessionByCode &&
+                    myCharacters.length > 0 &&
+                    (() => {
+                      const gmLinkedCount = invites.filter(
+                        (i) =>
+                          i.status === "accepted" &&
+                          (i.inviteeId === user.id ||
+                            i.inviteeNickname.trim().toLowerCase() ===
+                              user.nickname.trim().toLowerCase()),
+                      ).length;
+                      const linkedIds = new Set(
+                        invites
+                          .filter((i) => i.status === "accepted" && i.characterId)
+                          .map((i) => i.characterId as string),
+                      );
+                      const availableOwn = myCharacters.filter((c) => !linkedIds.has(c.id));
+                      const atLimit = gmLinkedCount >= MAX_SHEETS_PER_SESSION;
+                      return (
+                        <form
+                          onSubmit={handleLinkOwnCharacter}
+                          className="mt-3 flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center"
+                          style={{
+                            borderColor: "var(--border-subtle)",
+                            backgroundColor: "var(--bg-elevated)",
+                          }}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold" style={{ color: "var(--accent)" }}>
+                              Vincular Ficha da Minha Conta ({gmLinkedCount}/
+                              {MAX_SHEETS_PER_SESSION})
+                            </p>
+                            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                              O Mestre também pode vincular até {MAX_SHEETS_PER_SESSION} fichas
+                              próprias na missão.
+                            </p>
+                          </div>
+                          {availableOwn.length > 0 && !atLimit ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                value={selfCharId || availableOwn[0]?.id || ""}
+                                onChange={(e) => setSelfCharId(e.target.value)}
+                                aria-label="Selecionar ficha do Mestre para vincular"
+                                className="rpg-input w-full min-w-0 max-w-full !py-1.5 text-xs sm:w-auto"
+                              >
+                                {availableOwn.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name} (Nv. {c.level} • {getClassById(c.classId).name})
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="submit"
+                                disabled={linkingSelf}
+                                className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                              >
+                                <Plus size={13} />
+                                {linkingSelf ? "Vinculando..." : "Vincular Minha Ficha"}
+                              </button>
+                            </div>
+                          ) : (
+                            <span
+                              className="text-xs font-semibold"
+                              style={{ color: "var(--text-muted)" }}
+                            >
+                              {atLimit
+                                ? `Limite de ${MAX_SHEETS_PER_SESSION} fichas atingido`
+                                : "Todas as suas fichas já estão vinculadas"}
+                            </span>
+                          )}
+                        </form>
+                      );
+                    })()}
+
                   {invites.length > 0 && (
                     <div className="mt-4 flex flex-wrap gap-2">
                       {invites.map((inv) => {
@@ -854,6 +985,26 @@ export function GmSessionsTab({ onOpenCloudConfig }: GmSessionsTabProps) {
           </main>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message ?? ""}
+        confirmLabel={confirmState?.confirmLabel}
+        busy={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmState(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try {
+            await confirmState.onConfirm();
+            setConfirmState(null);
+          } finally {
+            setConfirmBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }
