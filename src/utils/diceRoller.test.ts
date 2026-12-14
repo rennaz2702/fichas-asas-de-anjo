@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { WeaponEntry } from "../types/rpg";
 import { computeSkills, createNewCharacterSheet } from "./calculations";
 import {
+  extractSpellDiceAction,
   parseCritMultiplier,
   parseDiceExpression,
   rollAttributeTest,
   rollSkillTest,
+  rollSpellEffect,
   rollWeaponAttack,
   rollWeaponDamage,
 } from "./diceRoller";
@@ -141,5 +143,81 @@ describe("Virtual Dice Roller (Asas de Anjo RPG)", () => {
     // Flat-only damage (+5) must roll total 5
     const flatWpn: WeaponEntry = { ...weapon, id: "w-flat", damage: "+5" };
     expect(rollWeaponDamage(flatWpn, false).total).toBe(5);
+  });
+
+  it("extracts spell damage/healing dice and rolls them cleanly", () => {
+    const dmgAction = extractSpellDiceAction(
+      "Ação – Padrão | Alcance – 9m distância | Dano – 2d4+2 de Fogo | Lança chamas.",
+    );
+    expect(dmgAction).toEqual({ kind: "dano", expression: "2d4+2" });
+
+    const healAction = extractSpellDiceAction(
+      "Ação – Padrão | Alcance – Pessoal / Toque | Cura – 4d8+4 por 1d4 rodadas | Restaura saúde.",
+    );
+    expect(healAction).toEqual({ kind: "cura", expression: "4d8+4" });
+
+    const utilAction = extractSpellDiceAction(
+      "Ação – Padrão | Alcance – 10m | Proteção – +25 RP geral | Muralha.",
+    );
+    expect(utilAction).toBeNull();
+
+    const healRoll = rollSpellEffect(
+      { name: "Sopro Primordial", description: "" },
+      healAction!,
+      seqRng([0.5]),
+    );
+    expect(healRoll.category).toBe("cura");
+    expect(healRoll.formula).toBe("4d8 + 4");
+    expect(healRoll.total).toBe(5 * 4 + 4);
+  });
+
+  it("applies Bard Technique (+2d attribute attack die or +2d base damage including crit)", () => {
+    const sheet = createNewCharacterSheet({
+      id: "char-bard",
+      ownerId: "u1",
+      name: "Fulano",
+      raceId: "humano",
+      matrixId: "soldado",
+      classId: "guerreiro",
+      subclassId: "campeao",
+      attributes: { FOR: 4, DES: 2, MAG: 0, VIT: 2, INT: 1, CAR: 0 },
+    });
+    // FOR 4 grants baseDie 1d6; add extra 1d8 so displayDice is "1d6 + 1d8"
+    sheet.skillOverrides.violencia = "1d6 + 1d8";
+    const rows = computeSkills(sheet);
+
+    const axe: WeaponEntry = {
+      id: "w-axe",
+      name: "Machado",
+      category: "Média",
+      attackTest: "Violência",
+      damage: "1d8 corte",
+      crit: "3x",
+      slots: 2,
+      notes: "",
+    };
+
+    // Normal attack without Bard Technique: 1d20 + 1d6 + 1d8
+    const normalAtk = rollWeaponAttack(axe, rows, 20, seqRng([0.5]), null);
+    expect(normalAtk.formula).toBe("1d20 + 1d6 + 1d8");
+
+    // Bard Technique (attack): ONLY the attribute die (1d6) increases by +2d -> 1d20 + 3d6 + 1d8
+    const bardAtk = rollWeaponAttack(axe, rows, 20, seqRng([0.5]), "attack");
+    expect(bardAtk.formula).toBe("1d20 + 3d6 + 1d8");
+
+    // Bard Technique (damage): 1d8 -> 3d8 normal; and crit 3x multiplies Bard dice too -> 9d8
+    const bardDmg = rollWeaponDamage(axe, false, seqRng([0.5]), "damage");
+    expect(bardDmg.formula).toBe("3d8");
+    const bardCritDmg = rollWeaponDamage(axe, true, seqRng([0.5]), "damage");
+    expect(bardCritDmg.formula).toBe("9d8");
+
+    // Bard Technique (damage) also boosts damage spells (+2d base), but not healing spells
+    const spellDmg = rollSpellEffect(
+      { name: "Faísca Incandescente", description: "" },
+      { kind: "dano", expression: "2d4+2" },
+      seqRng([0]),
+      "damage",
+    );
+    expect(spellDmg.formula).toBe("4d4 + 2");
   });
 });

@@ -192,6 +192,8 @@ export interface NecromancerSoul {
   notes?: string;
 }
 
+export type BardTechniqueMode = "attack" | "damage";
+
 export interface CharacterSheet {
   id: string;
   ownerId: string;
@@ -200,6 +202,7 @@ export interface CharacterSheet {
   level: number;
   element?: ElementId | null;
   rp?: string;
+  bardTechnique?: BardTechniqueMode | null;
   movementOverride?: string | null;
   raceId: string;
   matrixId: string;

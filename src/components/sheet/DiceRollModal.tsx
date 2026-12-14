@@ -124,7 +124,7 @@ export function DiceRollModal({
             style={{
               borderColor: isRolling
                 ? "var(--accent)"
-                : latest.isCrit
+                : latest.isCrit || latest.category === "cura"
                   ? "var(--success)"
                   : latest.isFumble
                     ? "var(--danger)"
@@ -178,21 +178,24 @@ export function DiceRollModal({
                   transition={{ duration: 0.22, ease: MOTION_EASE }}
                   className="font-display shrink-0 rounded-md border px-3.5 py-1.5 text-2xl font-bold"
                   style={{
-                    borderColor: latest.isCrit
-                      ? "var(--success)"
-                      : latest.isFumble
-                        ? "var(--danger)"
-                        : "var(--accent)",
-                    backgroundColor: latest.isCrit
-                      ? "var(--success-soft)"
-                      : latest.isFumble
-                        ? "var(--hp-soft)"
-                        : "var(--accent-soft)",
-                    color: latest.isCrit
-                      ? "var(--success)"
-                      : latest.isFumble
-                        ? "var(--danger)"
-                        : "var(--accent)",
+                    borderColor:
+                      latest.isCrit || latest.category === "cura"
+                        ? "var(--success)"
+                        : latest.isFumble
+                          ? "var(--danger)"
+                          : "var(--accent)",
+                    backgroundColor:
+                      latest.isCrit || latest.category === "cura"
+                        ? "var(--success-soft)"
+                        : latest.isFumble
+                          ? "var(--hp-soft)"
+                          : "var(--accent-soft)",
+                    color:
+                      latest.isCrit || latest.category === "cura"
+                        ? "var(--success)"
+                        : latest.isFumble
+                          ? "var(--danger)"
+                          : "var(--accent)",
                   }}
                 >
                   {latest.terms.length === 0 && latest.flatModifier === 0 ? "—" : latest.total}
