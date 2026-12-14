@@ -211,160 +211,356 @@ export const WEAPON_CATALOG: Omit<WeaponEntry, "id">[] = [
 // OFFICIAL EQUIPMENT, ARMORS, SHIELDS, ARROWS & ARTIFACTS
 // ============================================================
 export const ITEM_CATALOG: Omit<InventoryItem, "id" | "quantity">[] = [
-  // 17 Itens Comuns
+  // 21 Itens Comuns Oficiais (Seção 4.11, pp. 117-118) + Utilitários de Aventura
   {
     name: "Mochila de Aventureiro",
     category: "Item",
     slotsEach: 0,
+    iconKey: "backpack",
     notes: "Amplia capacidade de inventário (ativa limite Aumentado).",
   },
-  { name: "Poção de Cura", category: "Item", slotsEach: 1, notes: "Recupera 1d12+2 de HP." },
-  { name: "Elixir de Mana", category: "Item", slotsEach: 1, notes: "Recupera 1d12+2 de MN." },
+  {
+    name: "Poção de Cura",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "potion-hp",
+    notes: "Consumível • 15 Tálions de Prata. Recupera 1d12+2 de HP ao ser ingerida.",
+  },
+  {
+    name: "Elixir de Mana",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "potion-mn",
+    notes: "Consumível • 15 Tálions de Prata. Recupera 1d12+2 de MN ao ser ingerido.",
+  },
+  {
+    name: "Lanterna Eterna",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "lantern",
+    notes:
+      "20 Florins de Bronze. Lamparina mágica que nunca se apaga (cor escolhida pelo portador); ideal para exploração no escuro.",
+  },
+  {
+    name: "Amuleto de Cura",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "amulet",
+    notes:
+      "Consumível (3 usos) • 25 Tálions de Prata (0,5 slot não equipado). Ao fim de cada rodada, cura 1d8+2 de HP.",
+  },
+  {
+    name: "Kit-médico",
+    category: "Item",
+    slotsEach: 2,
+    iconKey: "medkit",
+    notes:
+      "Consumível • 20 Florins de Bronze. Caixa de primeiros socorros para ajudar aliados caídos (+1d de Socorro como bônus).",
+  },
+  {
+    name: "Capa do Silêncio",
+    category: "Item",
+    slotsEach: 2,
+    iconKey: "cloak",
+    notes:
+      "180 Tálions de Prata (2 slots não equipada). Aumenta em +2d6 a GD de Percepção ou Arcanismo do adversário até movimento brusco ou ataque.",
+  },
+  {
+    name: "Colar Elemental",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "necklace",
+    notes:
+      "Consumível • 50 Tálions de Prata (0,5 slot não equipado). Concede +5 RP de um elemento específico por uma cena inteira.",
+  },
+  {
+    name: "Pedra Comunicadora",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "stone",
+    notes:
+      "70 Tálions de Prata (1 slot por par). Par de pedras rúnicas para comunicação a até 100m de distância.",
+  },
+  {
+    name: "Brinco da Intuição",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "earring",
+    notes:
+      "60 Tálions de Prata (0,5 slot por par não equipado). Concede +1d modificador de bônus em testes envolvendo Carisma.",
+  },
+  {
+    name: "Pílula da Fúria",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "pill",
+    notes:
+      "Consumível • 35 Tálions de Prata. Concede +2d em Violência por 1d6 rodadas (início da rodada 1d4: par atinge inimigos, ímpar ataca o ser mais próximo).",
+  },
+  {
+    name: "Óculos de Visão Mágica",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "glasses",
+    notes: "35 Tálions de Prata. Concede +2d de bônus em Arcanismo em um raio de 15m por uma cena.",
+  },
+  {
+    name: "Livro dos Ecos",
+    category: "Item",
+    slotsEach: 2,
+    iconKey: "book",
+    notes:
+      "60 Tálions de Prata. Ao abrir, grava até três frases ditas em um raio de 5m e pode reproduzir o som para enganar ou despistar.",
+  },
+  {
+    name: "Pó dos Sonhos",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "powder",
+    notes:
+      "Consumível • 55 Tálions de Prata. Lançado sobre um alvo, exige Fortitude GD 25; se falhar, adormece por 1d6 rodadas.",
+  },
+  {
+    name: "Cristal Efêmero",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "crystal",
+    notes:
+      "Consumível • 70 Tálions de Prata. Dissolve-se ao toque e aumenta em +1d base de dano os feitiços da Septarquia Elemental.",
+  },
+  {
+    name: "Elixir do Refúgio",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "elixir",
+    notes:
+      "Consumível • 95 Tálions de Prata. Líquido dourado que envolve o corpo e concede 10 RP por 1d3 rodadas.",
+  },
+  {
+    name: "Pergaminho da Purificação",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "scroll",
+    notes:
+      "Consumível • 110 Tálions de Prata. Papiro que se desfaz em pó dissipando más condições (exceto Morrendo e Desmaiado).",
+  },
+  {
+    name: "Bracelete da Firmeza",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "bracer",
+    notes:
+      "65 Tálions de Prata (1 slot por par não equipado). Emite brilho dourado e concede +1d de bônus na perícia Fortitude.",
+  },
+  {
+    name: "Talismã do Ritmo",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "talisman",
+    notes:
+      "Consumível • 85 Tálions de Prata. Caixa que se consome ao abrir e aumenta o deslocamento em +5 por 3 rodadas.",
+  },
+  {
+    name: "Granada de Fumaça Negra",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "smoke",
+    notes:
+      "Consumível • 45 Tálions de Prata. Solta fumaça por 1d3 rodadas, permitindo fuga com +2d de bônus em Furtividade.",
+  },
+  {
+    name: "Lente do Observador",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "lens",
+    notes:
+      "35 Tálions de Prata (0,5 slot não equipado). Monóculo prateado que detecta detalhes ocultos (+2d de bônus em Percepção).",
+  },
+  {
+    name: "Anel do Protetor",
+    category: "Item",
+    slotsEach: 0.5,
+    iconKey: "ring",
+    notes:
+      "75 Tálions de Prata (0,5 slot não equipado). Sempre que o portador protege um aliado, concede +1 em DEF de Bloqueio.",
+  },
+  {
+    name: "Bálsamo do Peregrino",
+    category: "Item",
+    slotsEach: 1,
+    iconKey: "balm",
+    notes:
+      "Consumível • 55 Florins de Bronze. Unguento tradicional que reduz em -1 nível a condição Exausto.",
+  },
   {
     name: "Antídoto Universal",
     category: "Item",
     slotsEach: 1,
+    iconKey: "potion-antidote",
     notes: "Remove a condição Envenenado.",
-  },
-  {
-    name: "Kit de Socorro",
-    category: "Item",
-    slotsEach: 2,
-    notes: "Necessário para estabilizar aliados Morrendo (+1d Socorro).",
   },
   {
     name: "Kit de Alquimia",
     category: "Item",
     slotsEach: 3,
+    iconKey: "alchemy",
     notes: "+1d6 em Alquimia. Permite preparar poções e reagentes em viagem.",
   },
   {
     name: "Kit de Ferramentas de Engenharia",
     category: "Item",
     slotsEach: 2,
+    iconKey: "tools",
     notes: "+1d6 em Engenharia de ação. Chaves, engrenagens e pinças.",
   },
   {
     name: "Gazua",
     category: "Item",
     slotsEach: 1,
+    iconKey: "lockpick",
     notes: "+1d6 em Ladinagem. Para abrir fechaduras e desarmar armadilhas.",
   },
   {
     name: "Corda de Cânhamo (15m)",
     category: "Item",
     slotsEach: 1,
+    iconKey: "rope",
     notes: "Resistente para escaladas e travessias.",
   },
   {
     name: "Tocha",
     category: "Item",
     slotsEach: 3,
+    iconKey: "torch",
     notes:
       "Ilumina ambientes por até 3 cenas consecutivas; uma vez apagada, não acende e precisa gastar outra. Ocupa 3 de espaço e cada unidade utilizada deixa 1 slot vazio no inventário.",
-  },
-  {
-    name: "Lanterna de Óleo",
-    category: "Item",
-    slotsEach: 1,
-    notes: "Iluminação estável à prova de vento leve.",
   },
   {
     name: "Ração de Viagem (3 dias)",
     category: "Item",
     slotsEach: 1,
+    iconKey: "ration",
     notes: "Alimento seco que evita Exaustão em jornadas.",
   },
   {
     name: "Cantil de Água",
     category: "Item",
     slotsEach: 1,
+    iconKey: "canteen",
     notes: "Reservatório essencial em regiões áridas.",
   },
   {
     name: "Saco de Dormir",
     category: "Item",
     slotsEach: 2,
+    iconKey: "bedroll",
     notes: "Garante descanso adequado ao ar livre.",
   },
   {
     name: "Luneta de Bronze",
     category: "Item",
     slotsEach: 1,
+    iconKey: "lens",
     notes: "Auxilia Percepção e Exploração a longa distância.",
-  },
-  {
-    name: "Bomba de Fumaça",
-    category: "Item",
-    slotsEach: 1,
-    notes: "Cria cobertura visual instantânea para fuga.",
   },
   {
     name: "Algema de Ferro",
     category: "Item",
     slotsEach: 1,
+    iconKey: "shackle",
     notes: "Aplica condição Restrito em alvos imobilizados.",
   },
 
-  // 4 Armaduras
-  {
-    name: "Armadura de Couro",
-    category: "Armadura",
-    slotsEach: 2,
-    notes: "Leve. Concede +3 RP físico sem penalizar DES.",
-  },
+  // 4 Armaduras Oficiais (Seção 4.11, p. 119)
   {
     name: "Cota de Malha",
     category: "Armadura",
     slotsEach: 4,
-    notes: "Média. Concede +6 RP físico.",
+    iconKey: "armor-chain",
+    notes:
+      "120 Tálions de Prata • Concede 5 RP contra ataques físicos. Receita: 200 anéis de aço e 4 tiras de couro.",
   },
   {
     name: "Armadura de Placas",
     category: "Armadura",
     slotsEach: 6,
-    notes: "Pesada. Concede +10 RP físico; -1d Furtividade.",
+    iconKey: "armor-plate",
+    notes:
+      "200 Tálions de Prata • Concede 10 RP contra golpes físicos, diminuindo deslocamento em -3m. Receita: 6 placas de aço forjado e 4 tiras de couro.",
   },
   {
-    name: "Manto Arcano Reforçado",
+    name: "Armadura de Ossos",
     category: "Armadura",
-    slotsEach: 2,
-    notes: "Leve. Concede +5 RP contra dano elemental.",
+    slotsEach: 6,
+    iconKey: "armor-bone",
+    notes:
+      "350 Tálions de Prata • Concede 15 RP contra golpes físicos, -5m deslocamento e +1d em Intimidação. Receita: 10 ossos de criatura grande e 2 tiras de couro.",
+  },
+  {
+    name: "Armadura de Escamas de Dragão",
+    category: "Armadura",
+    slotsEach: 5,
+    iconKey: "armor-dragon",
+    notes:
+      "500 Tálions de Prata • Concede 20 RP contra golpes físicos e mágicos (Septarquia ou Ruptura Absoluta). Receita: 4 escamas de dragão, 2 ossos de dragão e 2 tiras de couro.",
   },
 
-  // 3 Escudos
-  { name: "Broquel", category: "Escudo", slotsEach: 1, notes: "Escudo leve (+2 Bloqueio)." },
+  // 3 Escudos Oficiais (Seção 4.11, pp. 119-120)
   {
-    name: "Escudo Médio",
+    name: "Escudo de Madeira",
     category: "Escudo",
     slotsEach: 2,
-    notes: "Escudo balanceado (+4 Bloqueio).",
+    iconKey: "shield-wood",
+    notes:
+      "100 Tálions de Prata • Concede +3 DEF contra ataques físicos. Receita: 5 tábuas de madeira, 2 tiras de couro e 15 pregos.",
   },
   {
     name: "Escudo Torre",
     category: "Escudo",
     slotsEach: 4,
-    notes: "Escudo pesado (+6 Bloqueio e cobertura total frontal).",
+    iconKey: "shield-tower",
+    notes:
+      "140 Tálions de Prata • Concede +5 DEF contra golpes físicos e projéteis; diminui DES em -1 e -5 em deslocamento. Receita: 6 placas de madeira, 2 reforços de aço e 20 pregos.",
+  },
+  {
+    name: "Escudo Espinhoso",
+    category: "Escudo",
+    slotsEach: 3,
+    iconKey: "shield-spiked",
+    notes:
+      "220 Tálions de Prata • Concede +7 DEF contra golpes físicos e causa 3d6 de dano se o portador revidar. Receita: 4 placas de aço, 6 espinhos de ferro e tiras de couro.",
   },
 
-  // 3 Munições / Flechas
+  // 3 Flechas Oficiais (Seção 4.11, p. 120)
   {
-    name: "Aljava de Flechas Comuns (20)",
+    name: "Flechas Comuns (10)",
     category: "Munição",
     slotsEach: 1,
-    notes: "Munição padrão para Arco ou Balestra.",
+    ammoPerPack: 10,
+    ammoUsed: 0,
+    iconKey: "arrow-common",
+    notes:
+      "15 Tálions (10 flechas = 1 slot) • Alcance médio (17m). Receita: gravetos, ferro e penas.",
   },
   {
-    name: "Flechas Perfurantes (10)",
+    name: "Flecha Élfica (10)",
     category: "Munição",
     slotsEach: 1,
-    notes: "Ignoram 4 pontos de RP do alvo.",
+    ammoPerPack: 10,
+    ammoUsed: 0,
+    iconKey: "arrow-elven",
+    notes:
+      "55 Tálions (10 flechas = 1 slot) • Alcance longo (30m); aumento significativo no acerto crítico. Receita: aço em espiral e pena de pombas brancas.",
   },
   {
-    name: "Flechas Elementais (6)",
+    name: "Flecha Sibilante (10)",
     category: "Munição",
     slotsEach: 1,
-    notes: "Adicionam +1d6 de dano elemental escolhido.",
+    ammoPerPack: 10,
+    ammoUsed: 0,
+    iconKey: "arrow-whistling",
+    notes:
+      "95 Tálions (10 flechas = 1 slot) • Alcance médio (17m); alvo atingido faz Coragem GD 25 ou passa 1d3 rodadas paralisado. Receita: madeira de lei, penas de corvos negros e aço furado.",
   },
 
   // 24 Artefatos Elementais Oficiais (Seção 3.4, pp. 55-59) + 1 Insígnia da Guilda

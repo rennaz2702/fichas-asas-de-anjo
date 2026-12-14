@@ -862,3 +862,13 @@ export function createNewCharacterSheet(params: {
     updatedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Filtra habilidades de arquétipo para exibir exclusivamente as do arquétipo da ficha.
+ */
+export function filterAbilitiesByArchetype<T extends { archetype: ArchetypeId }>(
+  catalog: readonly T[],
+  archetypeId: ArchetypeId,
+): T[] {
+  return catalog.filter((ab) => ab.archetype === archetypeId);
+}

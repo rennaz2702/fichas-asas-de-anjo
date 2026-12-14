@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowUpCircle,
+  ArrowUpRight,
   Backpack,
   BookOpen,
   Check,
@@ -81,6 +82,7 @@ import {
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
 import { DiceRollModal } from "./DiceRollModal";
 import { FeiticeiroClassPanel, NecromancerSoulsPanel } from "./FeiticeiroClassPanel";
+import { ItemIcon } from "./ItemIcon";
 
 export type SheetSubTab = "geral" | "combate" | "inventario" | "historia" | "almas";
 
@@ -1287,7 +1289,7 @@ export function CharacterSheetView({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {editMode ? (
                       <>
                         <input
@@ -1541,7 +1543,7 @@ export function CharacterSheetView({
                       className="rpg-card-elevated flex items-start justify-between gap-3 p-3.5"
                     >
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-display text-base font-bold">{w.name}</span>
                           <span
                             className="rounded px-1.5 py-0.5 text-[10px]"
@@ -2053,7 +2055,7 @@ export function CharacterSheetView({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => updateSheet({ inventoryExpanded: !sheet.inventoryExpanded })}
@@ -2073,6 +2075,20 @@ export function CharacterSheetView({
                   className="rpg-btn-primary flex items-center gap-1.5 text-xs"
                 >
                   <Plus size={14} /> Adicionar Item
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerKind("armor_shield")}
+                  className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                >
+                  <Shield size={14} /> Armaduras & Escudos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerKind("ammo")}
+                  className="rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                >
+                  <Plus size={14} /> Flechas
                 </button>
               </div>
             </div>
@@ -2100,100 +2116,268 @@ export function CharacterSheetView({
             </div>
           </section>
 
-          {/* Items List */}
-          <section className="rpg-card p-5">
-            <h3 className="font-display mb-3 text-base font-bold">
-              Itens, Armaduras, Escudos & Artefatos ({sheet.inventory.length})
-            </h3>
-            {sheet.inventory.length === 0 ? (
-              <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
-                {invStats.weaponSlots > 0
-                  ? `Nenhum item solto na mochila (suas armas equipadas já ocupam ${invStats.weaponSlots} espaços).`
-                  : "Mochila vazia. Adicione poções, kits, armaduras, escudos ou artefatos elementais."}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {sheet.inventory.map((item) => {
-                  const totalItemSlots = Math.round(item.slotsEach * item.quantity * 100) / 100;
-                  return (
-                    <div
-                      key={item.id}
-                      className="rpg-card-elevated flex flex-wrap items-center justify-between gap-3 p-3"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-display text-sm font-bold">{item.name}</span>
+          {(() => {
+            const commonItems = sheet.inventory.filter(
+              (i) =>
+                i.category === "Item" ||
+                i.category === "Artefato" ||
+                i.category === "Personalizado",
+            );
+            const armorAndShields = sheet.inventory.filter(
+              (i) => i.category === "Armadura" || i.category === "Escudo",
+            );
+            const ammoItems = sheet.inventory.filter((i) => i.category === "Munição");
+
+            const renderItemRow = (item: InventoryItem) => {
+              const totalItemSlots = Math.round(item.slotsEach * item.quantity * 100) / 100;
+              const isAmmo = item.category === "Munição";
+              const packSize = item.ammoPerPack ?? (item.name.includes("(20)") ? 20 : 10);
+              const totalArrows = item.quantity * packSize;
+              const usedArrows = Math.min(totalArrows, Math.max(0, item.ammoUsed ?? 0));
+              const remainingArrows = totalArrows - usedArrows;
+
+              const updateUsedArrows = (nextUsed: number) => {
+                const clamped = Math.min(totalArrows, Math.max(0, Math.round(nextUsed)));
+                updateSheet({
+                  inventory: sheet.inventory.map((x) =>
+                    x.id === item.id ? { ...x, ammoUsed: clamped } : x,
+                  ),
+                });
+              };
+
+              return (
+                <div
+                  key={item.id}
+                  className="rpg-card-elevated flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <ItemIcon item={item} />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-sm font-bold">{item.name}</span>
+                        <span
+                          className="rounded px-1.5 py-0.5 text-[10px]"
+                          style={{
+                            backgroundColor: "var(--accent-soft)",
+                            color: "var(--accent)",
+                          }}
+                        >
+                          {item.category} • {String(totalItemSlots).replace(".", ",")} esp. total
+                        </span>
+                        {isAmmo && (
                           <span
-                            className="rounded px-1.5 py-0.5 text-[10px]"
+                            className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                             style={{
-                              backgroundColor: "var(--accent-soft)",
-                              color: "var(--accent)",
+                              backgroundColor:
+                                remainingArrows > 0 ? "var(--success-soft)" : "var(--hp-soft)",
+                              color: remainingArrows > 0 ? "var(--success)" : "var(--danger)",
                             }}
                           >
-                            {item.category} • {totalItemSlots} esp. total
+                            Restantes: {remainingArrows} / {totalArrows}
                           </span>
-                        </div>
-                        {item.notes && (
-                          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            {item.notes}
-                          </p>
                         )}
                       </div>
+                      {item.notes && (
+                        <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                          {item.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-                      <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isAmmo && (
+                      <div
+                        className="flex items-center gap-1.5 rounded border px-2 py-1 text-xs"
+                        style={{
+                          borderColor: "var(--border-subtle)",
+                          backgroundColor: "var(--bg-surface)",
+                        }}
+                      >
+                        <span style={{ color: "var(--text-muted)" }}>Usadas:</span>
                         <button
                           type="button"
-                          onClick={() =>
-                            updateSheet({
-                              inventory: sheet.inventory.map((x) =>
-                                x.id === item.id
-                                  ? { ...x, quantity: Math.max(1, x.quantity - 1) }
-                                  : x,
-                              ),
-                            })
-                          }
-                          className="rpg-btn-secondary !p-1"
+                          onClick={() => updateUsedArrows(usedArrows - 1)}
+                          title="Recuperar 1 flecha"
+                          aria-label={`Recuperar 1 flecha de ${item.name}`}
+                          className="rpg-btn-secondary !px-1.5 !py-0.5 text-[11px]"
                         >
-                          <Minus size={12} />
+                          -1
                         </button>
-                        <span className="font-display w-7 text-center text-sm font-bold">
-                          {item.quantity}
-                        </span>
+                        <NumericInput
+                          min={0}
+                          max={totalArrows}
+                          value={usedArrows}
+                          aria-label={`Flechas usadas (${item.name})`}
+                          onCommit={(val) => updateUsedArrows(val)}
+                          className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-xs font-bold"
+                        />
                         <button
                           type="button"
-                          onClick={() =>
-                            updateSheet({
-                              inventory: sheet.inventory.map((x) =>
-                                x.id === item.id ? { ...x, quantity: x.quantity + 1 } : x,
-                              ),
-                            })
-                          }
-                          className="rpg-btn-secondary !p-1"
+                          onClick={() => updateUsedArrows(usedArrows + 1)}
+                          title="Usar 1 flecha"
+                          aria-label={`Usar 1 flecha de ${item.name}`}
+                          className="rpg-btn-secondary !px-1.5 !py-0.5 text-[11px]"
                         >
-                          <Plus size={12} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(`Remover "${item.name}" do inventário?`)) {
-                              updateSheet({
-                                inventory: sheet.inventory.filter((x) => x.id !== item.id),
-                              });
-                            }
-                          }}
-                          title="Remover item"
-                          className="ml-1 rounded p-1"
-                          style={{ color: "var(--danger)" }}
-                        >
-                          <Trash2 size={14} />
+                          +1
                         </button>
                       </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      {isAmmo && (
+                        <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          Pct:
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSheet({
+                            inventory: sheet.inventory.map((x) => {
+                              if (x.id !== item.id) return x;
+                              const nextQty = Math.max(1, x.quantity - 1);
+                              const nextMax = nextQty * packSize;
+                              return {
+                                ...x,
+                                quantity: nextQty,
+                                ...(isAmmo ? { ammoUsed: Math.min(x.ammoUsed ?? 0, nextMax) } : {}),
+                              };
+                            }),
+                          })
+                        }
+                        className="rpg-btn-secondary !p-1"
+                        title={isAmmo ? "Remover 1 pacote de flechas" : "Diminuir quantidade"}
+                      >
+                        <Minus size={12} />
+                      </button>
+                      <span className="font-display w-7 text-center text-sm font-bold">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSheet({
+                            inventory: sheet.inventory.map((x) =>
+                              x.id === item.id ? { ...x, quantity: x.quantity + 1 } : x,
+                            ),
+                          })
+                        }
+                        className="rpg-btn-secondary !p-1"
+                        title={isAmmo ? "Adicionar 1 pacote de flechas" : "Aumentar quantidade"}
+                      >
+                        <Plus size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Remover "${item.name}" do inventário?`)) {
+                            updateSheet({
+                              inventory: sheet.inventory.filter((x) => x.id !== item.id),
+                            });
+                          }
+                        }}
+                        title="Remover item"
+                        aria-label={`Remover ${item.name}`}
+                        className="ml-1 flex min-h-[36px] min-w-[36px] items-center justify-center rounded p-1.5"
+                        style={{ color: "var(--danger)" }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
-                  );
-                })}
+                  </div>
+                </div>
+              );
+            };
+
+            return (
+              <div className="space-y-5">
+                {/* 1. Itens Comuns & Artefatos */}
+                <section className="rpg-card p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3
+                      className="font-display flex items-center gap-2 text-base font-bold"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      <Backpack size={17} /> Itens Comuns & Artefatos ({commonItems.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setPickerKind("item")}
+                      className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-xs"
+                    >
+                      <Plus size={12} /> Selecionar Item
+                    </button>
+                  </div>
+                  {commonItems.length === 0 ? (
+                    <p className="py-3 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+                      {invStats.weaponSlots > 0 &&
+                      armorAndShields.length === 0 &&
+                      ammoItems.length === 0
+                        ? `Nenhum item comum na mochila (suas armas equipadas já ocupam ${invStats.weaponSlots} espaços).`
+                        : "Nenhum item comum ou artefato adicionado."}
+                    </p>
+                  ) : (
+                    <div className="space-y-2">{commonItems.map(renderItemRow)}</div>
+                  )}
+                </section>
+
+                {/* 2. Armaduras & Escudos */}
+                <section className="rpg-card p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3
+                      className="font-display flex items-center gap-2 text-base font-bold"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      <Shield size={17} /> Armaduras & Escudos ({armorAndShields.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setPickerKind("armor_shield")}
+                      className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-xs"
+                    >
+                      <Plus size={12} /> Selecionar Armadura / Escudo
+                    </button>
+                  </div>
+                  {armorAndShields.length === 0 ? (
+                    <p className="py-3 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+                      Nenhuma armadura ou escudo selecionado. Use o botão acima para equipar sem
+                      misturar com os itens comuns.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">{armorAndShields.map(renderItemRow)}</div>
+                  )}
+                </section>
+
+                {/* 3. Flechas & Munições */}
+                <section className="rpg-card p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3
+                      className="font-display flex items-center gap-2 text-base font-bold"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      <ArrowUpRight size={17} /> Flechas & Munições ({ammoItems.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setPickerKind("ammo")}
+                      className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-xs"
+                    >
+                      <Plus size={12} /> Selecionar Flechas
+                    </button>
+                  </div>
+                  {ammoItems.length === 0 ? (
+                    <p className="py-3 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+                      Nenhuma aljava ou flecha adicionada. Adicione flechas para controlar as
+                      unidades usadas em combate.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">{ammoItems.map(renderItemRow)}</div>
+                  )}
+                </section>
               </div>
-            )}
-          </section>
+            );
+          })()}
 
           {/* 4 Evermere Currencies */}
           <section className="rpg-card p-5">

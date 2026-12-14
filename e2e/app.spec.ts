@@ -92,6 +92,8 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByRole("button", { name: /Adicionar Habilidade/i }).click();
     await expect(page.getByText(/Explosão Arcana/i).first()).toBeVisible();
     await expect(page.getByText(/Ativa • 8 MN/i).first()).toBeVisible();
+    await expect(page.getByText(/Postura Defensiva/i)).toHaveCount(0);
+    await expect(page.getByText(/Mapa Mental/i)).toHaveCount(0);
     await page.getByRole("button", { name: "Fechar" }).click();
     await page.getByTitle("Editar habilidade").first().click();
     await page.getByLabel("Descrição").fill("Passiva editada via E2E");
@@ -102,7 +104,24 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByRole("button", { name: /Adicionar Item/i }).click();
     await expect(page.getByText(/Poção de Cura/i).first()).toBeVisible();
     await expect(page.getByText(/Manto da Maré/i).first()).toBeVisible();
+    await expect(page.getByText(/Armadura de Escamas de Dragão/i)).toHaveCount(0);
     await page.getByRole("button", { name: "Fechar" }).click();
+    await page.getByRole("button", { name: /Armaduras & Escudos/i }).click();
+    await expect(page.getByText(/Armadura de Escamas de Dragão/i).first()).toBeVisible();
+    await expect(page.getByText(/Escudo Espinhoso/i).first()).toBeVisible();
+    await expect(page.getByText(/Poção de Cura/i)).toHaveCount(0);
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await page.getByRole("button", { name: /Selecionar Flechas/i }).click();
+    await expect(page.getByText(/Flecha Élfica \(10\)/i).first()).toBeVisible();
+    await page
+      .locator(".rpg-card-elevated")
+      .filter({ hasText: "Flecha Élfica (10)" })
+      .getByRole("button")
+      .click();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await expect(page.getByText(/Restantes: 10 \/ 10/i)).toBeVisible();
+    await page.getByLabel(/Usar 1 flecha de Flecha Élfica/i).click();
+    await expect(page.getByText(/Restantes: 9 \/ 10/i)).toBeVisible();
 
     // 4. Mestre da Sessão + Código ANJO-
     await page.getByRole("button", { name: /Mestre da Sessão/i }).click();

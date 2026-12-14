@@ -147,6 +147,9 @@ export interface InventoryItem {
   quantity: number;
   slotsEach: number;
   notes?: string;
+  ammoPerPack?: number;
+  ammoUsed?: number;
+  iconKey?: string;
 }
 
 export interface Currencies {
