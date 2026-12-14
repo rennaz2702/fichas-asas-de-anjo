@@ -39,6 +39,8 @@ import {
   getDefaultCritThreshold,
   getInnateRacialElement,
   getStartingBonuses,
+  groupAcceptedInvitesBySession,
+  isInviteForUser,
   resolveSheetElementDisplay,
   syncComputedVitals,
 } from "./calculations";
@@ -667,5 +669,81 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
       ],
     });
     expect(halfSlotInv.itemSlots).toBe(2.5);
+  });
+
+  it("groups accepted session invites into 1 card per session with full character name list", () => {
+    const gmUser = { id: "gm-1", nickname: "rennaz" };
+    const invites = [
+      {
+        id: "1",
+        sessionId: "sess-1",
+        sessionTitle: "Ragnarok - 2ª Temporada",
+        sessionDescription: "",
+        gmId: "gm-1",
+        gmNickname: "rennaz",
+        inviteeNickname: "playerA",
+        inviteeId: "p-a",
+        characterId: "c-1",
+        characterName: "Monge Sertum",
+        status: "accepted" as const,
+        createdAt: "2026-12-14T10:00:00Z",
+      },
+      {
+        id: "2",
+        sessionId: "sess-1",
+        sessionTitle: "Ragnarok - 2ª Temporada",
+        sessionDescription: "",
+        gmId: "gm-1",
+        gmNickname: "rennaz",
+        inviteeNickname: "playerB",
+        inviteeId: "p-b",
+        characterId: "c-2",
+        characterName: "Khadija Kharfann",
+        status: "accepted" as const,
+        createdAt: "2026-12-14T10:01:00Z",
+      },
+      {
+        id: "3",
+        sessionId: "sess-1",
+        sessionTitle: "Ragnarok - 2ª Temporada",
+        sessionDescription: "",
+        gmId: "gm-1",
+        gmNickname: "rennaz",
+        inviteeNickname: "rennaz",
+        inviteeId: "gm-1",
+        characterId: "c-3",
+        characterName: "Aliado do Mestre",
+        status: "accepted" as const,
+        createdAt: "2026-12-14T10:02:00Z",
+      },
+      {
+        id: "4",
+        sessionId: "sess-1",
+        sessionTitle: "Ragnarok - 2ª Temporada",
+        sessionDescription: "",
+        gmId: "gm-1",
+        gmNickname: "rennaz",
+        inviteeNickname: "playerC",
+        inviteeId: "p-c",
+        characterId: null,
+        characterName: null,
+        status: "pending" as const,
+        createdAt: "2026-12-14T10:03:00Z",
+      },
+    ];
+
+    expect(isInviteForUser(invites[0], gmUser)).toBe(false);
+    expect(isInviteForUser(invites[2], gmUser)).toBe(true);
+
+    const grouped = groupAcceptedInvitesBySession(invites, gmUser);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].isGm).toBe(true);
+    expect(grouped[0].allCharacterNames).toEqual([
+      "Monge Sertum",
+      "Khadija Kharfann",
+      "Aliado do Mestre",
+    ]);
+    expect(grouped[0].myLinks).toHaveLength(1);
+    expect(grouped[0].myLinks[0].characterName).toBe("Aliado do Mestre");
   });
 });

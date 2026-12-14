@@ -27,6 +27,7 @@ import { useAuth } from "./context/AuthContext";
 import { useTheme } from "./context/ThemeContext";
 import { traceAction } from "./observability";
 import type { CharacterSheet, SessionInvite } from "./types/rpg";
+import { isInviteForUser } from "./utils/calculations";
 
 // Lazy-loaded tabs & heavy modals for fast startup and minimal RAM footprint
 const AuthScreen = lazy(() =>
@@ -178,6 +179,12 @@ export default function App() {
   }, [refreshUserData]);
 
   useEffect(() => {
+    if (activeTab === "home" && user) {
+      void refreshUserData();
+    }
+  }, [activeTab, user, refreshUserData]);
+
+  useEffect(() => {
     if (!user || !service.subscribeRealtime) return;
     return service.subscribeRealtime(() => {
       void refreshUserData();
@@ -295,7 +302,9 @@ export default function App() {
     setActiveTab("home");
   };
 
-  const pendingCount = incomingInvites.filter((i) => i.status === "pending").length;
+  const pendingCount = incomingInvites.filter(
+    (i) => i.status === "pending" && isInviteForUser(i, user),
+  ).length;
 
   const navItems: {
     id: AppTab;

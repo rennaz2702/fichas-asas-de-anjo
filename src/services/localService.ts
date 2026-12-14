@@ -379,7 +379,8 @@ export function createLocalDataService(): DataService {
         .filter(
           (i) =>
             i.inviteeId === user.id ||
-            (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm),
+            (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm) ||
+            (i.gmId === user.id && i.status === "accepted"),
         )
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
