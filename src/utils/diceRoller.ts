@@ -1,4 +1,4 @@
-import type { AttributeKey, WeaponEntry } from "../types/rpg";
+import type { AttributeKey, BardTechniqueMode, SpellEntry, WeaponEntry } from "../types/rpg";
 import type { ComputedSkillRow } from "./calculations";
 
 function normalizeText(value: string): string {
@@ -20,7 +20,7 @@ export interface DiceTermResult {
 export interface DiceRollResult {
   id: string;
   label: string;
-  category: "atributo" | "pericia" | "ataque" | "dano" | "critico";
+  category: "atributo" | "pericia" | "ataque" | "dano" | "critico" | "cura";
   formula: string;
   terms: DiceTermResult[];
   flatModifier: number;
@@ -228,11 +228,43 @@ export function rollSkillTest(skillRow: ComputedSkillRow, rng?: RngFn): DiceRoll
   });
 }
 
+export function boostFirstDiceTerm(expr: string, extraDice: number): string {
+  if (extraDice <= 0) return expr;
+  return expr.replace(/(\d+)\s*d\s*(\d+)/i, (_full, countStr, sidesStr) => {
+    const nextCount = Math.max(1, Number.parseInt(countStr, 10) + extraDice);
+    return `${nextCount}d${sidesStr}`;
+  });
+}
+
+function applyBardAttackBoost(matchedSkill: ComputedSkillRow): string {
+  const rawDisplay =
+    matchedSkill.displayDice && matchedSkill.displayDice !== "Sem bônus"
+      ? matchedSkill.displayDice.trim()
+      : "";
+  const baseMatch = matchedSkill.baseDie.match(/(\d+)\s*d\s*(\d+)/i);
+  if (baseMatch && rawDisplay) {
+    const baseSides = baseMatch[2];
+    const targetRe = new RegExp(`(\\d+)\\s*d\\s*${baseSides}\\b`, "i");
+    if (targetRe.test(rawDisplay)) {
+      return rawDisplay.replace(targetRe, (_full, countStr) => {
+        const nextCount = Number.parseInt(countStr, 10) + 2;
+        return `${nextCount}d${baseSides}`;
+      });
+    }
+    return `2d${baseSides} + ${rawDisplay}`;
+  }
+  if (rawDisplay) {
+    return boostFirstDiceTerm(rawDisplay, 2);
+  }
+  return "2d4";
+}
+
 export function rollWeaponAttack(
   weapon: WeaponEntry,
   skillRows: ComputedSkillRow[],
   defaultCritThreshold: number,
   rng?: RngFn,
+  bardTechnique?: BardTechniqueMode | null,
 ): DiceRollResult {
   const effectiveCrit = weapon.critThreshold ?? defaultCritThreshold;
   const testSegments = weapon.attackTest.split("/").map((s) => normalizeText(s));
@@ -261,8 +293,10 @@ export function rollWeaponAttack(
       };
     }
 
-    const bonus =
-      matchedSkill.displayDice && matchedSkill.displayDice !== "Sem bônus"
+    const isBardAttack = bardTechnique === "attack";
+    const bonus = isBardAttack
+      ? applyBardAttackBoost(matchedSkill)
+      : matchedSkill.displayDice && matchedSkill.displayDice !== "Sem bônus"
         ? matchedSkill.displayDice.trim()
         : "";
     const expr = bonus ? (bonus.startsWith("-") ? `1d20 ${bonus}` : `1d20 + ${bonus}`) : "1d20";
@@ -272,18 +306,21 @@ export function rollWeaponAttack(
       category: "ataque",
       critThreshold: effectiveCrit,
       weaponId: weapon.id,
+      note: isBardAttack ? "Técnica de Bardo ativa (+2d base no dado de atributo)." : undefined,
       rng,
     });
   }
 
   // Fallback for custom attackTest expressions
   const hasD20 = /d20/i.test(weapon.attackTest);
-  const expr = hasD20 ? weapon.attackTest : `1d20 + ${weapon.attackTest}`;
+  const baseExpr = hasD20 ? weapon.attackTest : `1d20 + ${weapon.attackTest}`;
+  const expr = bardTechnique === "attack" ? `${baseExpr} + 2d4` : baseExpr;
   return rollDiceExpression(expr, {
     label: `Ataque: ${weapon.name}`,
     category: "ataque",
     critThreshold: effectiveCrit,
     weaponId: weapon.id,
+    note: bardTechnique === "attack" ? "Técnica de Bardo ativa (+2d base de Ataque)." : undefined,
     rng,
   });
 }
@@ -292,9 +329,12 @@ export function rollWeaponDamage(
   weapon: WeaponEntry,
   isCrit: boolean,
   rng?: RngFn,
+  bardTechnique?: BardTechniqueMode | null,
 ): DiceRollResult {
   const mult = isCrit ? parseCritMultiplier(weapon.crit) : 1;
-  const parsed = parseDiceExpression(weapon.damage, mult);
+  const isBardDamage = bardTechnique === "damage";
+  const effectiveExpr = isBardDamage ? boostFirstDiceTerm(weapon.damage, 2) : weapon.damage;
+  const parsed = parseDiceExpression(effectiveExpr, mult);
 
   if (parsed.terms.length === 0 && parsed.flatModifier === 0) {
     return {
@@ -315,14 +355,73 @@ export function rollWeaponDamage(
     };
   }
 
-  return rollDiceExpression(weapon.damage, {
+  const notes: string[] = [];
+  if (isCrit) {
+    notes.push(`Crítico ${mult}x: quantidade de dados multiplicada antes da rolagem.`);
+  }
+  if (isBardDamage) {
+    notes.push("Técnica de Bardo ativa (+2d base de Dano).");
+  }
+
+  return rollDiceExpression(effectiveExpr, {
     label: isCrit ? `Dano Crítico (${mult}x): ${weapon.name}` : `Dano: ${weapon.name}`,
     category: isCrit ? "critico" : "dano",
     diceCountMultiplier: mult,
     weaponId: weapon.id,
-    note: isCrit
-      ? `Crítico ${mult}x: quantidade de dados multiplicada antes da rolagem.`
-      : undefined,
+    note: notes.length > 0 ? notes.join(" ") : undefined,
+    rng,
+  });
+}
+
+export interface SpellDiceAction {
+  kind: "dano" | "cura";
+  expression: string;
+}
+
+export function extractSpellDiceAction(description: string): SpellDiceAction | null {
+  if (!description) return null;
+  const structured = description.match(/(Dano|Cura)\s*[–—:-]\s*([^\n|]+)/i);
+  if (structured) {
+    const kind: "dano" | "cura" = structured[1].toLowerCase() === "cura" ? "cura" : "dano";
+    const diceMatch = structured[2].match(
+      /(\d+\s*d\s*\d+(?:\s*[+-]\s*(?:\d+\s*d\s*\d+|\d+(?!\s*d\s*\d)))*)/i,
+    );
+    if (diceMatch) {
+      return {
+        kind,
+        expression: diceMatch[1].replace(/\s+/g, ""),
+      };
+    }
+  }
+
+  // Fallback for custom spells
+  const isHeal = /\b(cura|curar|recupera|restaura)\b/i.test(description);
+  const isDmg = /\bdano\b/i.test(description);
+  if (!isHeal && !isDmg) return null;
+
+  const fallbackDice = description.match(
+    /(\d+\s*d\s*(?!20\b)\d+(?:\s*[+-]\s*(?:\d+\s*d\s*\d+|\d+(?!\s*d\s*\d)))*)/i,
+  );
+  if (!fallbackDice) return null;
+  return {
+    kind: isHeal && !isDmg ? "cura" : "dano",
+    expression: fallbackDice[1].replace(/\s+/g, ""),
+  };
+}
+
+export function rollSpellEffect(
+  spell: Pick<SpellEntry, "name" | "description">,
+  action: SpellDiceAction,
+  rng?: RngFn,
+  bardTechnique?: BardTechniqueMode | null,
+): DiceRollResult {
+  const isBardDamage = action.kind === "dano" && bardTechnique === "damage";
+  const effectiveExpr = isBardDamage ? boostFirstDiceTerm(action.expression, 2) : action.expression;
+  const prefix = action.kind === "cura" ? "Cura do Feitiço" : "Dano do Feitiço";
+  return rollDiceExpression(effectiveExpr, {
+    label: `${prefix}: ${spell.name}`,
+    category: action.kind === "cura" ? "cura" : "dano",
+    note: isBardDamage ? "Técnica de Bardo ativa (+2d base de Dano)." : undefined,
     rng,
   });
 }

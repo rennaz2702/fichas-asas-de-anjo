@@ -13,6 +13,7 @@ import {
   Ghost,
   Heart,
   Minus,
+  Music,
   Plus,
   Printer,
   RotateCcw,
@@ -73,13 +74,16 @@ import {
 } from "../../utils/calculations";
 import {
   type DiceRollResult,
+  extractSpellDiceAction,
   parseCritMultiplier,
   rollAttributeTest,
   rollSkillTest,
+  rollSpellEffect,
   rollWeaponAttack,
   rollWeaponDamage,
 } from "../../utils/diceRoller";
 import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
+import { BardTechniqueModal } from "./BardTechniqueModal";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
 import { DiceRollModal } from "./DiceRollModal";
 import { FeiticeiroClassPanel, NecromancerSoulsPanel } from "./FeiticeiroClassPanel";
@@ -205,6 +209,7 @@ export function CharacterSheetView({
   const [abilityDraft, setAbilityDraft] = useState<AbilityEntry | null>(null);
   const [rollHistory, setRollHistory] = useState<DiceRollResult[]>([]);
   const [rollModalOpen, setRollModalOpen] = useState(false);
+  const [bardModalOpen, setBardModalOpen] = useState(false);
   const defaultCritThreshold = getDefaultCritThreshold(sheet.level);
 
   const pushRoll = (res: DiceRollResult) => {
@@ -783,11 +788,11 @@ export function CharacterSheetView({
           </div>
         )}
 
-        {/* Vitals & Defenses Strip */}
-        <div className="mt-4 grid gap-3 md:grid-cols-12">
+        {/* Vitals, Defenses & RP Strip */}
+        <div className="mt-4 grid gap-2.5 md:grid-cols-12">
           {/* HP Box */}
           <div
-            className="rounded-lg border p-3 md:col-span-4"
+            className="rounded-lg border p-2.5 md:col-span-3"
             style={{ backgroundColor: "var(--hp-soft)", borderColor: "rgba(201,59,68,0.35)" }}
           >
             <div className="flex items-center justify-between">
@@ -881,7 +886,7 @@ export function CharacterSheetView({
 
           {/* MN Box */}
           <div
-            className="rounded-lg border p-3 md:col-span-4"
+            className="rounded-lg border p-2.5 md:col-span-3"
             style={{ backgroundColor: "var(--mn-soft)", borderColor: "rgba(61,126,224,0.35)" }}
           >
             <div className="flex items-center justify-between">
@@ -977,7 +982,7 @@ export function CharacterSheetView({
           </div>
 
           {/* Defenses & Movement Box */}
-          <div className="rpg-card-elevated grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 md:col-span-4 md:grid-cols-2">
+          <div className="rpg-card-elevated grid grid-cols-2 gap-1.5 p-2.5 sm:grid-cols-4 md:col-span-4 md:grid-cols-2">
             <div
               className="rounded p-1.5 text-center"
               style={{ backgroundColor: "var(--bg-input)" }}
@@ -1031,15 +1036,97 @@ export function CharacterSheetView({
               </div>
             </div>
           </div>
+
+          {/* RP (Ranque de Proteção) Box */}
+          <div
+            className="flex flex-col justify-between rounded-lg border p-2.5 md:col-span-2"
+            style={{
+              backgroundColor: "var(--success-soft)",
+              borderColor: "rgba(46, 160, 67, 0.4)",
+            }}
+            title="Ranque de Proteção (RP) — edite no Modo de Edição ao equipar novas armaduras"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span
+                className="font-display flex items-center gap-1 text-xs font-bold uppercase"
+                style={{ color: "var(--success)" }}
+              >
+                <Shield size={13} aria-hidden="true" /> RP
+              </span>
+              <span className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                Proteção
+              </span>
+            </div>
+            {editMode ? (
+              <input
+                type="text"
+                value={sheet.rp ?? ""}
+                onChange={(e) => updateSheet({ rp: e.target.value })}
+                placeholder="0"
+                aria-label="Ranque de Proteção (RP)"
+                className="rpg-input mt-2 w-full !px-2 !py-1 text-center text-sm font-bold"
+              />
+            ) : (
+              <div
+                className="font-display my-auto py-1 text-center text-2xl font-bold"
+                data-testid="rp-hud-display"
+                style={{ color: "var(--success)" }}
+              >
+                {sheet.rp?.trim() || "0"}
+              </div>
+            )}
+            <p className="text-center text-[10px]" style={{ color: "var(--text-muted)" }}>
+              {editMode ? "Editável (armadura)" : "Ranque de Proteção"}
+            </p>
+          </div>
+        </div>
+
+        {/* Técnica de Bardo Quick Toggle */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="bard-technique-btn"
+            onClick={() => {
+              if (sheet.bardTechnique) {
+                updateSheet({ bardTechnique: null });
+              } else {
+                setBardModalOpen(true);
+              }
+            }}
+            className={
+              sheet.bardTechnique
+                ? "rpg-btn-primary flex items-center gap-1.5 text-xs"
+                : "rpg-btn-secondary flex items-center gap-1.5 text-xs"
+            }
+          >
+            <Music size={14} aria-hidden="true" />
+            {sheet.bardTechnique === "attack"
+              ? "Técnica de Bardo: +2d Ataque (Clique para desativar)"
+              : sheet.bardTechnique === "damage"
+                ? "Técnica de Bardo: +2d Dano (Clique para desativar)"
+                : "Técnica de Bardo"}
+          </button>
         </div>
       </section>
+
+      {/* Bard Technique Modal */}
+      <BardTechniqueModal
+        open={bardModalOpen}
+        onSelect={(mode) => {
+          updateSheet({ bardTechnique: mode });
+          setBardModalOpen(false);
+        }}
+        onClose={() => setBardModalOpen(false)}
+      />
 
       {/* Virtual Dice Roll Pop-up Modal (closes only via "Fechar") */}
       <DiceRollModal
         open={rollModalOpen}
         rollHistory={rollHistory}
         weapons={sheet.weapons}
-        onRollDamage={(weapon, isCrit) => pushRoll(rollWeaponDamage(weapon, isCrit))}
+        onRollDamage={(weapon, isCrit) =>
+          pushRoll(rollWeaponDamage(weapon, isCrit, undefined, sheet.bardTechnique))
+        }
         onClearHistory={() => setRollHistory((prev) => prev.slice(0, 1))}
         onClose={() => setRollModalOpen(false)}
       />
@@ -1574,7 +1661,15 @@ export function CharacterSheetView({
                           <button
                             type="button"
                             onClick={() =>
-                              pushRoll(rollWeaponAttack(w, skillRows, defaultCritThreshold))
+                              pushRoll(
+                                rollWeaponAttack(
+                                  w,
+                                  skillRows,
+                                  defaultCritThreshold,
+                                  undefined,
+                                  sheet.bardTechnique,
+                                ),
+                              )
                             }
                             aria-label={`Rolar ataque ${w.name}`}
                             className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
@@ -1583,7 +1678,9 @@ export function CharacterSheetView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => pushRoll(rollWeaponDamage(w, false))}
+                            onClick={() =>
+                              pushRoll(rollWeaponDamage(w, false, undefined, sheet.bardTechnique))
+                            }
                             aria-label={`Rolar dano ${w.name}`}
                             className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
                           >
@@ -1591,7 +1688,9 @@ export function CharacterSheetView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => pushRoll(rollWeaponDamage(w, true))}
+                            onClick={() =>
+                              pushRoll(rollWeaponDamage(w, true, undefined, sheet.bardTechnique))
+                            }
                             aria-label={`Rolar dano crítico ${w.name}`}
                             className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
                             style={{ color: "var(--accent)" }}
@@ -1688,6 +1787,7 @@ export function CharacterSheetView({
                       <div className="grid gap-2.5 md:grid-cols-2">
                         {group.map((s) => {
                           const el = ELEMENT_INFO[s.element];
+                          const spellAction = extractSpellDiceAction(s.description);
                           return (
                             <div
                               key={s.id}
@@ -1715,6 +1815,35 @@ export function CharacterSheetView({
                                   >
                                     {s.description}
                                   </p>
+                                  {spellAction && (
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          pushRoll(
+                                            rollSpellEffect(
+                                              s,
+                                              spellAction,
+                                              undefined,
+                                              sheet.bardTechnique,
+                                            ),
+                                          )
+                                        }
+                                        aria-label={`Rolar ${spellAction.kind} de ${s.name}`}
+                                        className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
+                                        style={{
+                                          color:
+                                            spellAction.kind === "cura"
+                                              ? "var(--success)"
+                                              : "var(--accent)",
+                                        }}
+                                      >
+                                        <Dices size={12} aria-hidden="true" />
+                                        {spellAction.kind === "cura" ? "Rolar Cura" : "Rolar Dano"}{" "}
+                                        ({spellAction.expression})
+                                      </button>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                               <button
@@ -2475,16 +2604,6 @@ export function CharacterSheetView({
                 value={sheet.bio.origin ?? ""}
                 onChange={(e) => updateSheet({ bio: { ...sheet.bio, origin: e.target.value } })}
                 placeholder="Ex: Arvandor, Lynmare..."
-                className="rpg-input w-full text-sm"
-              />
-            </div>
-            <div>
-              <label className="font-gothic mb-1 block text-xs uppercase">RP</label>
-              <input
-                type="text"
-                value={sheet.rp ?? ""}
-                onChange={(e) => updateSheet({ rp: e.target.value })}
-                placeholder="Ex: 12 ou +5 RP"
                 className="rpg-input w-full text-sm"
               />
             </div>

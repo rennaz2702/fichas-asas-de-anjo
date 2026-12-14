@@ -62,10 +62,18 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await levelInput.press("Enter");
     await expect(page.getByLabel("Elemento")).toBeVisible();
     await page.getByLabel("Elemento").selectOption("ruptura");
+    await page.getByLabel("Ranque de Proteção (RP)").fill("15");
     await page.getByRole("button", { name: /Concluir Edição/i }).click();
+    await expect(page.getByTestId("rp-hud-display")).toHaveText("15");
     await expect(page.getByText("Eco Inerte (Ruptura Absoluta)")).toBeVisible();
     await expect(page.getByLabel("MN Atual")).toHaveValue("1");
     await expect(page.getByTestId("mn-max-display")).toHaveText(/^1\*?$/);
+    await page.getByTestId("bard-technique-btn").click();
+    await expect(page.getByTestId("bard-technique-modal")).toBeVisible();
+    await page.getByRole("button", { name: /\+2d base de Dano/i }).click();
+    await expect(page.getByTestId("bard-technique-btn")).toContainText("+2d Dano");
+    await page.getByTestId("bard-technique-btn").click();
+    await expect(page.getByTestId("bard-technique-btn")).toHaveText("Técnica de Bardo");
     await page.getByLabel("Rolar FOR", { exact: true }).click();
     await expect(page.getByTestId("dice-roll-panel")).toBeVisible();
     await expect(page.getByTestId("dice-roll-panel").getByText(/Atributo: FOR/i)).toBeVisible();
@@ -87,6 +95,19 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     ).toBeVisible();
     await expect(
       page.getByTestId("dice-roll-panel").getByRole("button", { name: /Dano Crítico/i }),
+    ).toBeVisible();
+    await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
+    await page.getByRole("button", { name: /Adicionar Feitiço/i }).click();
+    await page
+      .locator(".rpg-card-elevated")
+      .filter({ hasText: "Faísca Incandescente" })
+      .getByRole("button")
+      .click();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await page.getByLabel("Rolar dano de Faísca Incandescente").click();
+    await expect(page.getByTestId("dice-roll-panel")).toBeVisible();
+    await expect(
+      page.getByTestId("dice-roll-panel").getByText(/Faísca Incandescente/i),
     ).toBeVisible();
     await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
     await page.getByRole("button", { name: /Adicionar Habilidade/i }).click();
