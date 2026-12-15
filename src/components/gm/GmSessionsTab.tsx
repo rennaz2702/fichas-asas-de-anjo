@@ -7,6 +7,7 @@ import {
   Cloud,
   Copy,
   Crown,
+  Dices,
   Flame,
   Heart,
   Plus,
@@ -38,20 +39,27 @@ import {
   getSubclassById,
   resolveEffectiveMovement,
 } from "../../utils/calculations";
+import type { RollRecord } from "../../vendor/sanctuary-dice";
 import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 import { GmNpcBestiaryPanel } from "./GmNpcBestiaryPanel";
 
 interface GmSessionsTabProps {
   onOpenCloudConfig: () => void;
   myCharacters?: CharacterSheet[];
+  onActiveSessionChange?: (sessionId: string | null) => void;
 }
 
-export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessionsTabProps) {
+export function GmSessionsTab({
+  onOpenCloudConfig,
+  myCharacters = [],
+  onActiveSessionChange,
+}: GmSessionsTabProps) {
   const { user, service } = useAuth();
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [invites, setInvites] = useState<SessionInvite[]>([]);
   const [members, setMembers] = useState<SessionLinkedMember[]>([]);
+  const [sessionRolls, setSessionRolls] = useState<RollRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [gmError, setGmError] = useState("");
 
@@ -91,6 +99,7 @@ export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessio
     setSelectedSessionId(null);
     setInvites([]);
     setMembers([]);
+    setSessionRolls([]);
     setCreating(false);
     setGmError("");
     setInviteMsg(null);
@@ -120,17 +129,22 @@ export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessio
     if (!selectedSessionId) {
       setInvites([]);
       setMembers([]);
+      setSessionRolls([]);
       return;
     }
     setLoading(true);
     try {
-      const [invList, memList] = await Promise.all([
+      const [invList, memList, rollList] = await Promise.all([
         service.listSessionInvitesForGm(selectedSessionId),
         service.listSessionLinkedMembers(selectedSessionId),
+        service.listSessionRolls
+          ? service.listSessionRolls(selectedSessionId)
+          : Promise.resolve([]),
       ]);
       if (seq !== detailReqSeq.current) return;
       setInvites(invList);
       setMembers(memList);
+      setSessionRolls(rollList);
     } catch (err) {
       if (seq !== detailReqSeq.current) return;
       setGmError(err instanceof Error ? err.message : "Erro ao sincronizar jogadores.");
@@ -147,6 +161,18 @@ export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessio
     setInviteMsg(null);
     setNickSuggestions([]);
     void loadSelectedSessionDetails();
+  }, [loadSelectedSessionDetails]);
+
+  useEffect(() => {
+    onActiveSessionChange?.(selectedSessionId);
+  }, [selectedSessionId, onActiveSessionChange]);
+
+  useEffect(() => {
+    const onSaved = () => {
+      void loadSelectedSessionDetails();
+    };
+    window.addEventListener("sanctuary:session-roll-saved", onSaved);
+    return () => window.removeEventListener("sanctuary:session-roll-saved", onSaved);
   }, [loadSelectedSessionDetails]);
 
   useEffect(() => {
@@ -175,6 +201,18 @@ export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessio
       window.clearTimeout(timer);
     };
   }, [inviteNick, service, user?.nickname]);
+
+  useEffect(() => {
+    onActiveSessionChange?.(selectedSessionId);
+  }, [selectedSessionId, onActiveSessionChange]);
+
+  useEffect(() => {
+    const onSaved = () => {
+      void loadSelectedSessionDetails();
+    };
+    window.addEventListener("sanctuary:session-roll-saved", onSaved);
+    return () => window.removeEventListener("sanctuary:session-roll-saved", onSaved);
+  }, [loadSelectedSessionDetails]);
 
   useEffect(() => {
     if (!service.subscribeRealtime) return;
@@ -730,256 +768,351 @@ export function GmSessionsTab({ onOpenCloudConfig, myCharacters = [] }: GmSessio
                   )}
                 </section>
 
-                {/* Linked Players Sheets Overview */}
-                <section className="space-y-4">
-                  <h3 className="font-display flex items-center gap-2 text-lg font-bold">
-                    <Users size={18} style={{ color: "var(--accent)" }} />
-                    Aventureiros Vinculados ({members.length})
-                  </h3>
+                {/* Linked Players Sheets Overview + Lateral Real-Time Rolls Panel */}
+                <div className="grid gap-4 lg:grid-cols-12">
+                  <section className="space-y-4 lg:col-span-7">
+                    <h3 className="font-display flex items-center gap-2 text-lg font-bold">
+                      <Users size={18} style={{ color: "var(--accent)" }} />
+                      Aventureiros Vinculados ({members.length})
+                    </h3>
 
-                  {members.length === 0 ? (
-                    <div
-                      className="rpg-card p-8 text-center text-sm"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      Nenhum jogador vinculou uma ficha a esta sessão ainda. Envie um convite pelo
-                      nickname acima e aguarde o jogador escolher sua ficha na Página Inicial.
-                    </div>
-                  ) : (
-                    <div className="grid gap-4 xl:grid-cols-2">
-                      {members.map(({ inviteId, playerNickname, character }) => {
-                        const race = getRaceById(character.raceId);
-                        const cls = getClassById(character.classId);
-                        const sub = getSubclassById(character.classId, character.subclassId);
-                        const { hpMax, mnMax } = getEffectiveMaxHpMn(character);
-                        const defs = computeDefenses(character.attributes, character.raceId);
-                        const inv = computeInventoryStats(character);
-                        const mov = resolveEffectiveMovement(character, inv.isOverloaded);
-                        const skills = computeSkills(character, inv.isOverloaded);
-                        const expanded = !!expandedSkillsByChar[character.id];
-                        const lowHp = character.hpCurrent <= Math.ceil(hpMax * 0.25);
+                    {members.length === 0 ? (
+                      <div
+                        className="rpg-card p-8 text-center text-sm"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        Nenhum jogador vinculou uma ficha a esta sessão ainda. Envie um convite pelo
+                        nickname acima e aguarde o jogador escolher sua ficha na Página Inicial.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-4">
+                        {members.map(({ inviteId, playerNickname, character }) => {
+                          const race = getRaceById(character.raceId);
+                          const cls = getClassById(character.classId);
+                          const sub = getSubclassById(character.classId, character.subclassId);
+                          const { hpMax, mnMax } = getEffectiveMaxHpMn(character);
+                          const defs = computeDefenses(character.attributes, character.raceId);
+                          const inv = computeInventoryStats(character);
+                          const mov = resolveEffectiveMovement(character, inv.isOverloaded);
+                          const skills = computeSkills(character, inv.isOverloaded);
+                          const expanded = !!expandedSkillsByChar[character.id];
+                          const lowHp = character.hpCurrent <= Math.ceil(hpMax * 0.25);
 
-                        return (
-                          <article
-                            key={inviteId}
-                            className="rpg-card space-y-4 p-5"
-                            style={{
-                              borderColor: lowHp ? "var(--danger)" : undefined,
-                            }}
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span
-                                    className="rounded px-2 py-0.5 text-[11px] font-bold"
-                                    style={{
-                                      backgroundColor: "var(--accent-soft)",
-                                      color: "var(--accent)",
-                                    }}
-                                  >
-                                    @{playerNickname} • Nv. {character.level}
-                                  </span>
-                                  {inv.isOverloaded && (
+                          return (
+                            <article
+                              key={inviteId}
+                              className="rpg-card space-y-4 p-5"
+                              style={{
+                                borderColor: lowHp ? "var(--danger)" : undefined,
+                              }}
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <span
-                                      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                      className="rounded px-2 py-0.5 text-[11px] font-bold"
+                                      style={{
+                                        backgroundColor: "var(--accent-soft)",
+                                        color: "var(--accent)",
+                                      }}
+                                    >
+                                      @{playerNickname} • Nv. {character.level}
+                                    </span>
+                                    {inv.isOverloaded && (
+                                      <span
+                                        className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                        style={{
+                                          backgroundColor: "var(--hp-soft)",
+                                          color: "var(--danger)",
+                                        }}
+                                      >
+                                        <AlertTriangle size={11} /> Sobrecarga
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h4 className="font-display mt-1.5 text-lg font-bold">
+                                    {character.name}
+                                  </h4>
+                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                                    {race.name} • {cls.name} ({sub.name})
+                                  </p>
+                                </div>
+
+                                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                                  <span
+                                    className="rounded px-2 py-1 font-semibold"
+                                    style={{ backgroundColor: "var(--bg-input)" }}
+                                  >
+                                    <Shield
+                                      size={11}
+                                      className="mr-1 inline"
+                                      style={{ color: "var(--accent)" }}
+                                    />
+                                    {defs.padrao}/{defs.esquiva}/{defs.bloqueio}
+                                  </span>
+                                  <span
+                                    className="rounded px-2 py-1 font-semibold"
+                                    style={{ backgroundColor: "var(--bg-input)" }}
+                                  >
+                                    {mov.displayText}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* HP & MN */}
+                              <div className="grid gap-2.5 sm:grid-cols-2">
+                                <div
+                                  className="rounded-lg p-2.5"
+                                  style={{ backgroundColor: "var(--hp-soft)" }}
+                                >
+                                  <div className="flex items-center justify-between text-xs font-bold">
+                                    <span
+                                      className="flex items-center gap-1"
+                                      style={{ color: "var(--hp-color)" }}
+                                    >
+                                      <Heart size={13} /> HP
+                                    </span>
+                                    <span>
+                                      {character.hpCurrent} / {hpMax}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/25">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{
+                                        width: `${Math.min(100, (character.hpCurrent / Math.max(1, hpMax)) * 100)}%`,
+                                        backgroundColor: "var(--hp-color)",
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+
+                                <div
+                                  className="rounded-lg p-2.5"
+                                  style={{ backgroundColor: "var(--mn-soft)" }}
+                                >
+                                  <div className="flex items-center justify-between text-xs font-bold">
+                                    <span
+                                      className="flex items-center gap-1"
+                                      style={{ color: "var(--mn-color)" }}
+                                    >
+                                      <Flame size={13} /> MN
+                                    </span>
+                                    <span>
+                                      {character.mnCurrent} / {mnMax}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/25">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{
+                                        width: `${Math.min(100, (character.mnCurrent / Math.max(1, mnMax)) * 100)}%`,
+                                        backgroundColor: "var(--mn-color)",
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Active Conditions */}
+                              {character.activeConditions.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span
+                                    className="font-semibold"
+                                    style={{ color: "var(--danger)" }}
+                                  >
+                                    Condições:
+                                  </span>
+                                  {CONDITIONS.filter((c) =>
+                                    character.activeConditions.includes(c.id),
+                                  ).map((c) => (
+                                    <span
+                                      key={c.id}
+                                      className="rounded px-2 py-0.5 font-semibold"
                                       style={{
                                         backgroundColor: "var(--hp-soft)",
                                         color: "var(--danger)",
                                       }}
+                                      title={c.effect}
                                     >
-                                      <AlertTriangle size={11} /> Sobrecarga
+                                      {c.name}
                                     </span>
-                                  )}
+                                  ))}
                                 </div>
-                                <h4 className="font-display mt-1.5 text-lg font-bold">
-                                  {character.name}
-                                </h4>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                  {race.name} • {cls.name} ({sub.name})
-                                </p>
-                              </div>
+                              )}
 
-                              <div className="flex flex-wrap gap-1.5 text-[11px]">
-                                <span
-                                  className="rounded px-2 py-1 font-semibold"
-                                  style={{ backgroundColor: "var(--bg-input)" }}
-                                >
-                                  <Shield
-                                    size={11}
-                                    className="mr-1 inline"
-                                    style={{ color: "var(--accent)" }}
-                                  />
-                                  {defs.padrao}/{defs.esquiva}/{defs.bloqueio}
-                                </span>
-                                <span
-                                  className="rounded px-2 py-1 font-semibold"
-                                  style={{ backgroundColor: "var(--bg-input)" }}
-                                >
-                                  {mov.displayText}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* HP & MN */}
-                            <div className="grid gap-2.5 sm:grid-cols-2">
-                              <div
-                                className="rounded-lg p-2.5"
-                                style={{ backgroundColor: "var(--hp-soft)" }}
-                              >
-                                <div className="flex items-center justify-between text-xs font-bold">
-                                  <span
-                                    className="flex items-center gap-1"
-                                    style={{ color: "var(--hp-color)" }}
-                                  >
-                                    <Heart size={13} /> HP
-                                  </span>
-                                  <span>
-                                    {character.hpCurrent} / {hpMax}
-                                  </span>
-                                </div>
-                                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/25">
+                              {/* Attributes Grid */}
+                              <div className="grid grid-cols-6 gap-1.5">
+                                {ATTRIBUTE_LIST.map((attr) => (
                                   <div
-                                    className="h-full rounded-full"
+                                    key={attr.key}
+                                    className="rounded-lg p-1.5 text-center"
                                     style={{
-                                      width: `${Math.min(100, (character.hpCurrent / Math.max(1, hpMax)) * 100)}%`,
-                                      backgroundColor: "var(--hp-color)",
+                                      backgroundColor: "var(--bg-input)",
+                                      border: "1px solid var(--border-subtle)",
                                     }}
-                                  />
-                                </div>
-                              </div>
-
-                              <div
-                                className="rounded-lg p-2.5"
-                                style={{ backgroundColor: "var(--mn-soft)" }}
-                              >
-                                <div className="flex items-center justify-between text-xs font-bold">
-                                  <span
-                                    className="flex items-center gap-1"
-                                    style={{ color: "var(--mn-color)" }}
                                   >
-                                    <Flame size={13} /> MN
-                                  </span>
-                                  <span>
-                                    {character.mnCurrent} / {mnMax}
-                                  </span>
-                                </div>
-                                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/25">
-                                  <div
-                                    className="h-full rounded-full"
-                                    style={{
-                                      width: `${Math.min(100, (character.mnCurrent / Math.max(1, mnMax)) * 100)}%`,
-                                      backgroundColor: "var(--mn-color)",
-                                    }}
-                                  />
-                                </div>
+                                    <div
+                                      className="text-[10px] font-bold"
+                                      style={{ color: "var(--text-muted)" }}
+                                    >
+                                      {attr.key}
+                                    </div>
+                                    <div
+                                      className="font-display text-base font-bold"
+                                      style={{ color: "var(--accent)" }}
+                                    >
+                                      {character.attributes[attr.key]}
+                                    </div>
+                                  </div>
+                                ))}
                               </div>
-                            </div>
 
-                            {/* Active Conditions */}
-                            {character.activeConditions.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                <span className="font-semibold" style={{ color: "var(--danger)" }}>
-                                  Condições:
+                              {/* Perícias Accordion */}
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedSkillsByChar((prev) => ({
+                                      ...prev,
+                                      [character.id]: !prev[character.id],
+                                    }))
+                                  }
+                                  className="rpg-btn-secondary flex w-full items-center justify-between text-xs"
+                                >
+                                  <span>Ver Todas as Perícias ({skills.length})</span>
+                                  {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                                </button>
+
+                                {expanded && (
+                                  <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                                    {skills.map((s) => (
+                                      <div
+                                        key={s.id}
+                                        className="flex items-center justify-between rounded px-2 py-1 text-xs"
+                                        style={{ backgroundColor: "var(--bg-input)" }}
+                                      >
+                                        <span className="truncate">
+                                          <strong style={{ color: "var(--accent)" }}>
+                                            {s.attribute}
+                                          </strong>{" "}
+                                          {s.name}
+                                          {s.requiresTraining ? "*" : ""}
+                                        </span>
+                                        <span
+                                          className="font-display ml-2 shrink-0 font-bold"
+                                          style={{
+                                            color: s.blockedByTraining
+                                              ? "var(--danger)"
+                                              : s.manualOverride
+                                                ? "var(--accent)"
+                                                : undefined,
+                                          }}
+                                        >
+                                          {s.displayDice}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Listagem Lateral: Rolagens em Tempo Real */}
+                  <aside className="space-y-3 lg:col-span-5" data-testid="gm-rolls-sidebar">
+                    <h3 className="font-display flex items-center gap-2 text-lg font-bold">
+                      <Dices size={18} style={{ color: "var(--accent)" }} />
+                      Rolagens da Sessão ({sessionRolls.length})
+                    </h3>
+                    <div className="rpg-card max-h-[680px] space-y-2.5 overflow-y-auto p-3.5">
+                      {sessionRolls.length === 0 ? (
+                        <p
+                          className="py-6 text-center text-xs"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          Nenhuma rolagem sincronizada ainda. Os testes feitos nas fichas vinculadas
+                          ou no Sanctuary Dice aparecerão aqui em tempo real.
+                        </p>
+                      ) : (
+                        sessionRolls.map((roll) => (
+                          <div
+                            key={roll.id}
+                            className="rpg-card-elevated flex items-start justify-between gap-2.5 p-2.5"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className="font-display text-xs font-bold"
+                                  style={{ color: "var(--accent)" }}
+                                >
+                                  {roll.actor}
                                 </span>
-                                {CONDITIONS.filter((c) =>
-                                  character.activeConditions.includes(c.id),
-                                ).map((c) => (
+                                {roll.visibility === "mestre" && (
                                   <span
-                                    key={c.id}
-                                    className="rounded px-2 py-0.5 font-semibold"
+                                    className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                                     style={{
                                       backgroundColor: "var(--hp-soft)",
                                       color: "var(--danger)",
                                     }}
-                                    title={c.effect}
                                   >
-                                    {c.name}
+                                    OCULTO
+                                  </span>
+                                )}
+                              </div>
+                              <p
+                                className="text-[11px] font-semibold"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                {roll.label}
+                              </p>
+                              <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
+                                {roll.diceResults.map((t, idx) => (
+                                  <span
+                                    key={`${roll.id}-d-${idx}`}
+                                    className="rounded px-1.5 py-0.5"
+                                    style={{
+                                      backgroundColor: "var(--bg-input)",
+                                      color: "var(--text-secondary)",
+                                    }}
+                                  >
+                                    {t.sign < 0 ? "-" : ""}
+                                    {t.rolls.length}d{t.sides}: [{t.rolls.join(", ")}]
                                   </span>
                                 ))}
+                                {roll.modifier !== 0 && (
+                                  <span
+                                    className="rounded px-1.5 py-0.5"
+                                    style={{
+                                      backgroundColor: "var(--bg-input)",
+                                      color: "var(--text-secondary)",
+                                    }}
+                                  >
+                                    {roll.modifier > 0 ? `+${roll.modifier}` : roll.modifier}
+                                  </span>
+                                )}
                               </div>
-                            )}
-
-                            {/* Attributes Grid */}
-                            <div className="grid grid-cols-6 gap-1.5">
-                              {ATTRIBUTE_LIST.map((attr) => (
-                                <div
-                                  key={attr.key}
-                                  className="rounded-lg p-1.5 text-center"
-                                  style={{
-                                    backgroundColor: "var(--bg-input)",
-                                    border: "1px solid var(--border-subtle)",
-                                  }}
-                                >
-                                  <div
-                                    className="text-[10px] font-bold"
-                                    style={{ color: "var(--text-muted)" }}
-                                  >
-                                    {attr.key}
-                                  </div>
-                                  <div
-                                    className="font-display text-base font-bold"
-                                    style={{ color: "var(--accent)" }}
-                                  >
-                                    {character.attributes[attr.key]}
-                                  </div>
-                                </div>
-                              ))}
                             </div>
-
-                            {/* Perícias Accordion */}
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedSkillsByChar((prev) => ({
-                                    ...prev,
-                                    [character.id]: !prev[character.id],
-                                  }))
-                                }
-                                className="rpg-btn-secondary flex w-full items-center justify-between text-xs"
-                              >
-                                <span>Ver Todas as Perícias ({skills.length})</span>
-                                {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                              </button>
-
-                              {expanded && (
-                                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-                                  {skills.map((s) => (
-                                    <div
-                                      key={s.id}
-                                      className="flex items-center justify-between rounded px-2 py-1 text-xs"
-                                      style={{ backgroundColor: "var(--bg-input)" }}
-                                    >
-                                      <span className="truncate">
-                                        <strong style={{ color: "var(--accent)" }}>
-                                          {s.attribute}
-                                        </strong>{" "}
-                                        {s.name}
-                                        {s.requiresTraining ? "*" : ""}
-                                      </span>
-                                      <span
-                                        className="font-display ml-2 shrink-0 font-bold"
-                                        style={{
-                                          color: s.blockedByTraining
-                                            ? "var(--danger)"
-                                            : s.manualOverride
-                                              ? "var(--accent)"
-                                              : undefined,
-                                        }}
-                                      >
-                                        {s.displayDice}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
+                            <span
+                              className="font-display shrink-0 rounded border px-2 py-1 text-base font-bold"
+                              style={{
+                                borderColor: "var(--border-subtle)",
+                                backgroundColor: "var(--accent-soft)",
+                                color: "var(--accent)",
+                              }}
+                            >
+                              {roll.total}
+                            </span>
+                          </div>
+                        ))
+                      )}
                     </div>
-                  )}
-                </section>
+                  </aside>
+                </div>
               </>
             )}
           </main>

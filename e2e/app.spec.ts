@@ -41,12 +41,15 @@ test.describe("Fichas Asas de Anjo E2E", () => {
       .click();
     await page.getByRole("button", { name: /Próximo Passo/i }).click();
 
-    // Passo 5: Distribuir 3 pontos livres e concluir
+    // Passo 5: Bloqueia avanço antes de distribuir os 3 pontos livres
+    const finishBtn = page.getByRole("button", { name: /Concluir e Abrir Ficha/i });
+    await expect(finishBtn).toBeDisabled();
     const plusInt = page.getByRole("button", { name: "Aumentar INT" });
     await plusInt.click();
     await plusInt.click();
     await page.getByRole("button", { name: "Aumentar MAG" }).click();
-    await page.getByRole("button", { name: /Concluir e Abrir Ficha/i }).click();
+    await expect(finishBtn).toBeEnabled();
+    await finishBtn.click();
 
     await expect(page.getByRole("heading", { name: "Kaelen E2E" })).toBeVisible();
 
@@ -154,6 +157,44 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByText(/Vincular Ficha da Minha Conta \(0\/5\)/i)).toBeVisible();
     await page.getByRole("button", { name: /Vincular Minha Ficha/i }).click();
     await expect(page.getByText(/Aventureiros Vinculados \(1\)/i)).toBeVisible();
+    await expect(page.getByTestId("gm-rolls-sidebar")).toBeVisible();
+
+    // Testar Sanctuary Dice Shadow DOM modal (2d20+3, sincronização no painel lateral e fechamento com ESC)
+    await page.locator("#sanctuary-dice-trigger").click();
+    const sdOpen = await page.evaluate(() => {
+      const el = document.querySelector("sanctuary-dice");
+      const backdrop = el?.shadowRoot?.querySelector<HTMLElement>(".backdrop");
+      return Boolean(backdrop && getComputedStyle(backdrop).display !== "none");
+    });
+    expect(sdOpen).toBe(true);
+    await page.evaluate(() => {
+      const el = document.querySelector("sanctuary-dice");
+      const input = el?.shadowRoot?.querySelector<HTMLInputElement>("#sd-formula");
+      const rollBtn = el?.shadowRoot?.querySelector<HTMLButtonElement>(".roll-btn");
+      if (input && rollBtn) {
+        input.value = "2d20+3";
+        rollBtn.click();
+      }
+    });
+    await expect(
+      page
+        .getByTestId("gm-rolls-sidebar")
+        .getByText(/Kaelen E2E/i)
+        .first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByTestId("gm-rolls-sidebar")
+        .getByText(/2d20\+3/i)
+        .first(),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    const sdClosed = await page.evaluate(() => {
+      const el = document.querySelector("sanctuary-dice");
+      const backdrop = el?.shadowRoot?.querySelector<HTMLElement>(".backdrop");
+      return !backdrop || getComputedStyle(backdrop).display === "none";
+    });
+    expect(sdClosed).toBe(true);
     await page.getByRole("button", { name: /Bestiário & NPCs/i }).click();
     await page.getByLabel("Criatura do Bestiário").selectOption("nereth");
     await page.getByRole("button", { name: /Salvar na Lista do Mestre/i }).click();

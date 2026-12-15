@@ -5,6 +5,7 @@ import type {
   SessionRecord,
   UserProfile,
 } from "../types/rpg";
+import type { RollRecord } from "../vendor/sanctuary-dice";
 
 export interface CloudConfig {
   url: string;
@@ -136,6 +137,8 @@ export interface DataService {
   ): Promise<SessionInvite>;
 
   listSessionLinkedMembers(sessionId: string): Promise<SessionLinkedMember[]>;
+  listSessionRolls?(sessionId: string): Promise<RollRecord[]>;
+  saveSessionRoll?(roll: RollRecord): Promise<void>;
 
   subscribeRealtime?(onChange: () => void): () => void;
   onAuthStateChange?(callback: (signedOut: boolean) => void): () => void;

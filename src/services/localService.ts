@@ -5,6 +5,7 @@ import type {
   SessionRecord,
   UserProfile,
 } from "../types/rpg";
+import type { RollRecord } from "../vendor/sanctuary-dice";
 import {
   type DataService,
   MAX_SHEETS_PER_SESSION,
@@ -22,6 +23,7 @@ interface LocalDb {
   characters: CharacterSheet[];
   sessions: SessionRecord[];
   invites: SessionInvite[];
+  rolls?: RollRecord[];
 }
 
 const DB_KEY = "asas_de_anjo_local_db_v1";
@@ -93,7 +95,7 @@ async function verifyPassword(user: StoredLocalUser, raw: string): Promise<boole
 function loadDb(): LocalDb {
   const raw = localStorage.getItem(DB_KEY);
   if (!raw) {
-    return { users: [], characters: [], sessions: [], invites: [] };
+    return { users: [], characters: [], sessions: [], invites: [], rolls: [] };
   }
   try {
     const parsed = JSON.parse(raw) as Partial<LocalDb>;
@@ -102,6 +104,7 @@ function loadDb(): LocalDb {
       characters: Array.isArray(parsed.characters) ? parsed.characters : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       invites: Array.isArray(parsed.invites) ? parsed.invites : [],
+      rolls: Array.isArray(parsed.rolls) ? parsed.rolls : [],
     };
   } catch {
     try {
@@ -535,6 +538,22 @@ export function createLocalDataService(): DataService {
         }
       }
       return members;
+    },
+
+    async listSessionRolls(sessionId: string): Promise<RollRecord[]> {
+      const db = loadDb();
+      return (db.rolls ?? [])
+        .filter((r) => r.sessionId === sessionId)
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+        .slice(0, 80);
+    },
+
+    async saveSessionRoll(roll: RollRecord): Promise<void> {
+      const db = loadDb();
+      const prev = db.rolls ?? [];
+      if (prev.some((r) => r.id === roll.id)) return;
+      db.rolls = [roll, ...prev].slice(0, 200);
+      saveDb(db);
     },
   };
 }

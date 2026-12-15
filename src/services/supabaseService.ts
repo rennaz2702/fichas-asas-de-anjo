@@ -6,6 +6,11 @@ import type {
   SessionRecord,
   UserProfile,
 } from "../types/rpg";
+import type {
+  RollRecord,
+  SanctuaryDiceTermResult,
+  SanctuaryVisibility,
+} from "../vendor/sanctuary-dice";
 import {
   type CloudConfig,
   type DataService,
@@ -416,6 +421,57 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
       return members;
     },
 
+    async listSessionRolls(sessionId: string): Promise<RollRecord[]> {
+      const { data, error } = await supabase
+        .from("session_rolls")
+        .select("*")
+        .eq("session_id", sessionId)
+        .order("created_at", { ascending: false })
+        .limit(80);
+      if (error) return [];
+      return (data ?? []).map((row) => {
+        const r = row as Record<string, unknown>;
+        return {
+          id: String(r.id),
+          sessionId: String(r.session_id),
+          actor: String(r.actor ?? "Aventureiro"),
+          playerId: r.player_id ? String(r.player_id) : undefined,
+          visibility: (r.visibility === "mestre" ? "mestre" : "publico") as SanctuaryVisibility,
+          label: String(r.label ?? "Rolagem"),
+          diceResults: Array.isArray(r.dice_results)
+            ? (r.dice_results as SanctuaryDiceTermResult[])
+            : [],
+          modifier: Number(r.modifier ?? 0),
+          mode: String(r.mode ?? "normal"),
+          total: Number(r.total ?? 0),
+          timestamp: String(r.created_at ?? new Date().toISOString()),
+        };
+      });
+    },
+
+    async saveSessionRoll(roll: RollRecord): Promise<void> {
+      const { error } = await supabase.from("session_rolls").upsert(
+        {
+          id: roll.id,
+          session_id: roll.sessionId,
+          player_id: roll.playerId ?? null,
+          actor: roll.actor,
+          visibility: roll.visibility,
+          label: roll.label,
+          dice_results: roll.diceResults,
+          modifier: roll.modifier,
+          mode: roll.mode,
+          total: roll.total,
+          created_at: roll.timestamp,
+        },
+        { onConflict: "id", ignoreDuplicates: true },
+      );
+      if (error) {
+        // Non-blocking fallback if session_rolls table wasn't applied yet
+        console.warn("[SanctuaryDice] saveSessionRoll warning:", error.message);
+      }
+    },
+
     async searchNicknames(query: string): Promise<string[]> {
       if (query.trim().length < 2) return [];
       const { data, error } = await supabase.rpc("search_player_nicknames", {
@@ -454,6 +510,11 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "session_invites" },
+          debounced,
+        )
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "session_rolls" },
           debounced,
         )
         .subscribe();

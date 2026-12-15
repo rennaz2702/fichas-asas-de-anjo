@@ -934,3 +934,15 @@ export function groupAcceptedInvitesBySession(
 
   return Array.from(map.values());
 }
+
+/**
+ * Remove as palavras "septarquia" e "proibido" (case-insensitive) dos textos de feitiços.
+ */
+export function sanitizeSpellDisplayText(text: string): string {
+  return text
+    .replace(/\b(?:da|de|do)?\s*septarquia(?:\s+elemental)?\b/gi, "")
+    .replace(/\bproibid[oa]s?\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:)])/g, "$1")
+    .trim();
+}
