@@ -111,7 +111,7 @@ export function CharacterWizard({
   );
   const remainingFreePoints = finalBonusInfo.totalFreePoints - spentFreePoints;
   const hasOverMaxAttr = Object.values(combinedAttributes).some((v) => v > ATTRIBUTE_START_MAX);
-  const isBuildValid = name.trim().length > 0 && remainingFreePoints >= 0 && !hasOverMaxAttr;
+  const isBuildValid = name.trim().length > 0 && remainingFreePoints === 0 && !hasOverMaxAttr;
 
   const defenses = useMemo(
     () => computeDefenses(combinedAttributes, raceId),
@@ -634,12 +634,12 @@ export function CharacterWizard({
 
             {remainingFreePoints > 0 && (
               <div
-                className="flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
+                className="flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold"
                 style={{ borderColor: "var(--warning)", color: "var(--warning)" }}
               >
                 <AlertTriangle size={14} />
-                Você ainda tem <strong>{remainingFreePoints}</strong> ponto(s) livre(s) para
-                distribuir antes de concluir.
+                Distribua todos os <strong>{remainingFreePoints}</strong> ponto(s) livre(s)
+                restante(s) para liberar a conclusão da ficha.
               </div>
             )}
 

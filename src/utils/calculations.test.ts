@@ -42,6 +42,7 @@ import {
   groupAcceptedInvitesBySession,
   isInviteForUser,
   resolveSheetElementDisplay,
+  sanitizeSpellDisplayText,
   syncComputedVitals,
 } from "./calculations";
 
@@ -745,5 +746,12 @@ describe("Asas de Anjo v.1.4 Rules Engine & Security Helpers", () => {
     ]);
     expect(grouped[0].myLinks).toHaveLength(1);
     expect(grouped[0].myLinks[0].characterName).toBe("Aliado do Mestre");
+  });
+
+  it("removes septarquia and proibido terms from spell text case-insensitively", () => {
+    expect(
+      sanitizeSpellDisplayText("Feitiço Proibido da Septarquia: lança chama de SEPTARQUIA."),
+    ).toBe("Feitiço: lança chama.");
+    expect(sanitizeSpellDisplayText("Raio da septarquia proibido")).toBe("Raio");
   });
 });

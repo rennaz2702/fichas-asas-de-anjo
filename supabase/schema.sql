@@ -546,6 +546,46 @@ $$;
 revoke all on function public.join_session_by_code(text, uuid) from public;
 grant execute on function public.join_session_by_code(text, uuid) to authenticated;
 
+-- 5. Rolagens em Tempo Real por Sessão (Sanctuary Dice & Testes de Ficha)
+create table if not exists public.session_rolls (
+  id text primary key,
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  player_id uuid references public.profiles(id) on delete set null,
+  actor text not null,
+  visibility text not null default 'publico' check (visibility in ('publico', 'mestre')),
+  label text not null,
+  dice_results jsonb not null default '[]'::jsonb,
+  modifier integer not null default 0,
+  mode text not null default 'normal',
+  total integer not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_session_rolls_session_time
+  on public.session_rolls(session_id, created_at desc);
+
+alter table public.session_rolls enable row level security;
+
+drop policy if exists "session_rolls_select" on public.session_rolls;
+create policy "session_rolls_select"
+  on public.session_rolls for select
+  to authenticated
+  using (
+    (visibility = 'publico' and (public.is_session_gm(session_id) or public.is_session_invitee(session_id)))
+    or (visibility = 'mestre' and public.is_session_gm(session_id))
+  );
+
+drop policy if exists "session_rolls_insert" on public.session_rolls;
+create policy "session_rolls_insert"
+  on public.session_rolls for insert
+  to authenticated
+  with check (
+    auth.uid() is not null
+    and (player_id is null or player_id = auth.uid())
+    and (public.is_session_gm(session_id) or public.is_session_invitee(session_id))
+    and (visibility = 'publico' or public.is_session_gm(session_id))
+  );
+
 -- ============================================================================
 -- PERMISSÕES DE TABELA (necessárias junto ao RLS em projetos Supabase novos)
 -- ============================================================================
@@ -554,7 +594,8 @@ grant select, insert, update, delete on table
   public.profiles,
   public.characters,
   public.sessions,
-  public.session_invites
+  public.session_invites,
+  public.session_rolls
 to authenticated;
 
 -- ============================================================================
@@ -562,3 +603,4 @@ to authenticated;
 -- ============================================================================
 alter publication supabase_realtime add table public.characters;
 alter publication supabase_realtime add table public.session_invites;
+alter publication supabase_realtime add table public.session_rolls;

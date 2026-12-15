@@ -296,6 +296,19 @@ body::before {
   animation: skeletonShimmer 1.4s ease-in-out infinite;
 }
 
+.rpg-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer {
     animation: none;

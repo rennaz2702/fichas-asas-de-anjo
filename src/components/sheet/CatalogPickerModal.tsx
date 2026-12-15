@@ -24,6 +24,7 @@ import {
   evaluateAbilityPrerequisite,
   filterAbilitiesByArchetype,
   getWeaponCategoryCounts,
+  sanitizeSpellDisplayText,
 } from "../../utils/calculations";
 import { ItemIcon } from "./ItemIcon";
 
@@ -202,7 +203,7 @@ export function CatalogPickerModal({
 
   const titles: Record<PickerKind, string> = {
     weapon: "Adicionar Arma",
-    spell: "Adicionar Feitiço (Septarquia, Indizível & Ruptura)",
+    spell: "Adicionar Feitiço",
     item: "Adicionar Item Comum ou Artefato",
     armor_shield: "Adicionar Armadura ou Escudo",
     ammo: "Adicionar Flechas / Munição",
@@ -375,7 +376,7 @@ export function CatalogPickerModal({
                     <option value="all">Todos os Elementos (160)</option>
                     {(Object.keys(ELEMENT_INFO) as ElementId[]).map((el) => (
                       <option key={el} value={el}>
-                        {ELEMENT_INFO[el].name} ({ELEMENT_INFO[el].group})
+                        {ELEMENT_INFO[el].name}
                       </option>
                     ))}
                   </select>
@@ -525,7 +526,9 @@ export function CatalogPickerModal({
                           />
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-display text-sm font-bold">{s.name}</span>
+                              <span className="font-display text-sm font-bold">
+                                {sanitizeSpellDisplayText(s.name)}
+                              </span>
                               <span
                                 className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                                 style={{
@@ -545,7 +548,7 @@ export function CatalogPickerModal({
                               className="mt-0.5 text-xs"
                               style={{ color: "var(--text-secondary)" }}
                             >
-                              {s.description}
+                              {sanitizeSpellDisplayText(s.description)}
                             </p>
                           </div>
                         </div>

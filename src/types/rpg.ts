@@ -189,6 +189,9 @@ export interface NecromancerSoul {
   hpCurrent: number;
   hpMax: number;
   summoned: boolean;
+  attributes?: Record<AttributeKey, number>;
+  attackExpr?: string;
+  damageExpr?: string;
   notes?: string;
 }
 

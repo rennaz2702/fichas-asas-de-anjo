@@ -70,6 +70,7 @@ import {
   getSubclassById,
   resolveEffectiveMovement,
   resolveSheetElementDisplay,
+  sanitizeSpellDisplayText,
   syncComputedVitals,
 } from "../../utils/calculations";
 import {
@@ -182,6 +183,7 @@ interface CharacterSheetViewProps {
   onChange: (updated: CharacterSheet) => void;
   onSaveNow: (updated: CharacterSheet) => Promise<void>;
   onCreateNew: () => void;
+  onRollRecorded?: (res: DiceRollResult) => void;
 }
 
 export function CharacterSheetView({
@@ -195,6 +197,7 @@ export function CharacterSheetView({
   onChange,
   onSaveNow,
   onCreateNew,
+  onRollRecorded,
 }: CharacterSheetViewProps) {
   const [editMode, setEditMode] = useState(false);
   const [pickerKind, setPickerKind] = useState<PickerKind | null>(null);
@@ -215,6 +218,7 @@ export function CharacterSheetView({
   const pushRoll = (res: DiceRollResult) => {
     setRollHistory((prev) => [res, ...prev].slice(0, 10));
     setRollModalOpen(true);
+    onRollRecorded?.(res);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset inline editors whenever switching character sheets
@@ -1483,6 +1487,79 @@ export function CharacterSheetView({
               </button>
             </div>
 
+            {sheet.raceId === "dragoriano" && (
+              <div
+                className="rpg-card-elevated mb-3 flex flex-wrap items-center justify-between gap-2.5 p-3.5"
+                style={{ borderColor: "var(--accent)" }}
+                data-testid="dragoriano-golpe-elemental"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Flame size={15} style={{ color: "var(--accent)" }} aria-hidden="true" />
+                    <span className="font-display text-sm font-bold">
+                      Golpe Elemental (Dragoriano)
+                    </span>
+                    <span className="rpg-badge">Racial</span>
+                    <span className="rpg-badge">0 MN</span>
+                  </div>
+                  <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Teste de Ataque: <strong className="font-mono">Mira</strong> • Dano:{" "}
+                    <strong className="font-mono">1d10+2</strong> elemental (conforme asas)
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const golpeWeapon: WeaponEntry = {
+                        id: "dragoriano-golpe-elemental",
+                        name: "Golpe Elemental",
+                        category: "Personalizada",
+                        attackTest: "Mira",
+                        damage: "1d10+2",
+                        crit: "2x",
+                        critThreshold: defaultCritThreshold,
+                        slots: 0,
+                      };
+                      pushRoll(
+                        rollWeaponAttack(
+                          golpeWeapon,
+                          skillRows,
+                          defaultCritThreshold,
+                          undefined,
+                          sheet.bardTechnique,
+                        ),
+                      );
+                    }}
+                    className="rpg-btn-primary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
+                  >
+                    <Dices size={12} aria-hidden="true" /> Rolar Mira
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const golpeWeapon: WeaponEntry = {
+                        id: "dragoriano-golpe-elemental",
+                        name: "Golpe Elemental",
+                        category: "Personalizada",
+                        attackTest: "Mira",
+                        damage: "1d10+2",
+                        crit: "2x",
+                        critThreshold: defaultCritThreshold,
+                        slots: 0,
+                      };
+                      pushRoll(
+                        rollWeaponDamage(golpeWeapon, false, undefined, sheet.bardTechnique),
+                      );
+                    }}
+                    className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
+                  >
+                    <Dices size={12} aria-hidden="true" /> Rolar Dano (1d10+2)
+                  </button>
+                </div>
+              </div>
+            )}
+
             {sheet.weapons.length === 0 ? (
               <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
                 Nenhuma arma equipada. Adicione do catálogo oficial (21 armas) ou crie uma arma
@@ -1768,8 +1845,7 @@ export function CharacterSheetView({
 
             {sheet.spells.length === 0 ? (
               <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
-                Nenhum feitiço memorizado. Explore os 160 feitiços oficiais da Septarquia, Indizível
-                e Ruptura Absoluta.
+                Nenhum feitiço memorizado. Explore os 160 feitiços oficiais no catálogo.
               </p>
             ) : (
               <div className="space-y-4">
@@ -1801,7 +1877,9 @@ export function CharacterSheetView({
                                 />
                                 <div>
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-display text-sm font-bold">{s.name}</span>
+                                    <span className="font-display text-sm font-bold">
+                                      {sanitizeSpellDisplayText(s.name)}
+                                    </span>
                                     <span
                                       className="text-[11px] font-semibold"
                                       style={{ color: "var(--mn-color)" }}
@@ -1813,7 +1891,7 @@ export function CharacterSheetView({
                                     className="mt-0.5 text-xs"
                                     style={{ color: "var(--text-secondary)" }}
                                   >
-                                    {s.description}
+                                    {sanitizeSpellDisplayText(s.description)}
                                   </p>
                                   {spellAction && (
                                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2789,6 +2867,8 @@ export function CharacterSheetView({
       {subTab === "almas" && sheet.classId === "necromante" && (
         <NecromancerSoulsPanel
           souls={sheet.necromancerSouls ?? []}
+          allCharacters={allCharacters}
+          onRoll={pushRoll}
           onChangeSouls={(next) => updateSheet({ necromancerSouls: next })}
         />
       )}

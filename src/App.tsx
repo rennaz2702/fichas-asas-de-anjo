@@ -4,6 +4,7 @@ import {
   Cloud,
   Crown,
   Database,
+  Dices,
   FileUp,
   Home,
   LogOut,
@@ -14,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type React from "react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createElement, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { SheetSubTab } from "./components/sheet/CharacterSheetView";
 import { MOTION_EASE } from "./components/ui/MotionPrimitives";
 import {
@@ -28,6 +29,12 @@ import { useTheme } from "./context/ThemeContext";
 import { traceAction } from "./observability";
 import type { CharacterSheet, SessionInvite } from "./types/rpg";
 import { isInviteForUser } from "./utils/calculations";
+import type { DiceRollResult } from "./utils/diceRoller";
+import {
+  type RollRecord,
+  registerSanctuaryDice,
+  type SanctuaryDiceElement,
+} from "./vendor/sanctuary-dice/sanctuary-dice-entry";
 
 // Lazy-loaded tabs & heavy modals for fast startup and minimal RAM footprint
 const AuthScreen = lazy(() =>
@@ -57,6 +64,8 @@ const SheetImportModal = lazy(() =>
 
 type AppTab = "home" | "sheet" | "gm" | "map";
 
+registerSanctuaryDice();
+
 export default function App() {
   const { user, loading, service, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -74,12 +83,30 @@ export default function App() {
   const [activeSheet, setActiveSheet] = useState<CharacterSheet | null>(null);
   const [creatingCharacter, setCreatingCharacter] = useState(false);
   const [pendingLinkInviteId, setPendingLinkInviteId] = useState<string | null>(null);
+  const [selectedGmSessionId, setSelectedGmSessionId] = useState<string | null>(null);
   const [savingSheet, setSavingSheet] = useState(false);
 
   const pendingTimersRef = useRef<Map<string, number>>(new Map());
   const dirtySheetsRef = useRef<Map<string, CharacterSheet>>(new Map());
   const inFlightSavesRef = useRef<Set<string>>(new Set());
   const refreshSeqRef = useRef(0);
+  const sanctuaryRef = useRef<SanctuaryDiceElement | null>(null);
+
+  const linkedSessionInvites = incomingInvites.filter(
+    (i) =>
+      i.status === "accepted" &&
+      (activeSheet ? i.characterId === activeSheet.id : isInviteForUser(i, user)),
+  );
+  const activeSessionId =
+    (activeTab === "gm" && selectedGmSessionId ? selectedGmSessionId : null) ??
+    linkedSessionInvites[0]?.sessionId ??
+    incomingInvites.find((i) => i.status === "accepted" && i.gmId === user?.id)?.sessionId ??
+    "local";
+  const isUserGmOfActiveSession =
+    activeTab === "gm" ||
+    incomingInvites.some((i) => i.sessionId === activeSessionId && i.gmId === user?.id);
+  const sanctuaryRole = isUserGmOfActiveSession ? "mestre" : "jogador";
+  const sanctuaryPlayerName = activeSheet?.name ?? user?.nickname ?? "Aventureiro";
 
   const persistSheetNow = useCallback(
     async (sheetToSave: CharacterSheet) => {
@@ -188,8 +215,104 @@ export default function App() {
     if (!user || !service.subscribeRealtime) return;
     return service.subscribeRealtime(() => {
       void refreshUserData();
+      if (service.listSessionRolls && activeSessionId !== "local") {
+        void service.listSessionRolls(activeSessionId).then((records) => {
+          sanctuaryRef.current?.setHistory(records);
+        });
+      }
     });
-  }, [service, user, refreshUserData]);
+  }, [service, user, refreshUserData, activeSessionId]);
+
+  // Sync Sanctuary Dice history and status with active session
+  useEffect(() => {
+    const el = sanctuaryRef.current;
+    if (!el || !user) return;
+    el.setSyncStatus(service.mode === "supabase" ? "conectado" : "offline");
+    if (!service.listSessionRolls || activeSessionId === "local") {
+      el.setHistory([]);
+      return;
+    }
+    let cancelled = false;
+    el.setSyncStatus("sincronizando");
+    void service
+      .listSessionRolls(activeSessionId)
+      .then((records) => {
+        if (!cancelled && sanctuaryRef.current) {
+          sanctuaryRef.current.setHistory(records);
+          sanctuaryRef.current.setSyncStatus(service.mode === "supabase" ? "conectado" : "offline");
+        }
+      })
+      .catch(() => {
+        if (!cancelled && sanctuaryRef.current) {
+          sanctuaryRef.current.setSyncStatus("offline");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSessionId, service, user]);
+
+  // Persist rolls dispatched by <sanctuary-dice>
+  useEffect(() => {
+    const el = sanctuaryRef.current;
+    if (!user || !el || !service.saveSessionRoll) return;
+    const onRoll = (evt: Event) => {
+      const customEvt = evt as CustomEvent<RollRecord>;
+      if (!customEvt.detail?.sessionId || customEvt.detail.sessionId === "local") {
+        return;
+      }
+      void service.saveSessionRoll?.(customEvt.detail).then(() => {
+        window.dispatchEvent(new CustomEvent("sanctuary:session-roll-saved"));
+      });
+    };
+    el.addEventListener("sanctuary:roll", onRoll);
+    return () => {
+      el.removeEventListener("sanctuary:roll", onRoll);
+    };
+  }, [service, user]);
+
+  const handleSheetRollRecorded = useCallback(
+    (res: DiceRollResult) => {
+      if (!user) return;
+      const targetSessionIds = Array.from(
+        new Set(
+          incomingInvites
+            .filter(
+              (i) => i.status === "accepted" && activeSheet && i.characterId === activeSheet.id,
+            )
+            .map((i) => i.sessionId),
+        ),
+      );
+      if (targetSessionIds.length === 0 && activeSessionId !== "local") {
+        targetSessionIds.push(activeSessionId);
+      }
+
+      for (const sid of targetSessionIds) {
+        const record: RollRecord = {
+          id: res.id,
+          sessionId: sid,
+          actor: activeSheet?.name ?? user.nickname,
+          playerId: user.id,
+          visibility: "publico",
+          label: res.label,
+          diceResults: res.terms.map((t) => ({
+            sides: t.sides,
+            rolls: t.rolls,
+            sign: t.sign,
+          })),
+          modifier: res.flatModifier,
+          mode: res.isCrit ? "critico" : "normal",
+          total: res.total,
+          timestamp: res.timestamp,
+        };
+        if (sid === activeSessionId) {
+          sanctuaryRef.current?.receiveRemoteRoll(record);
+        }
+        void service.saveSessionRoll?.(record);
+      }
+    },
+    [activeSessionId, activeSheet, incomingInvites, service, user],
+  );
 
   const handleSelectCharacter = async (sheet: CharacterSheet) => {
     await flushAllPendingSaves();
@@ -421,8 +544,20 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Controls: Import PDF/DOCX, Online/Offline, Theme, Sign Out */}
+          {/* Right Controls: Sanctuary Dice, Import PDF/DOCX, Online/Offline, Theme, Sign Out */}
           <div className="flex shrink-0 items-center gap-1.5">
+            {user && (
+              <button
+                type="button"
+                id="sanctuary-dice-trigger"
+                onClick={() => sanctuaryRef.current?.toggle()}
+                className="rpg-btn-secondary flex items-center gap-1.5 !px-2.5 !py-1.5 text-xs"
+                title="Abrir Sanctuary Dice (dados sincronizados com a mesa)"
+              >
+                <Dices size={14} />
+                <span className="hidden sm:inline">Dados</span>
+              </button>
+            )}
             {user && (
               <button
                 type="button"
@@ -584,6 +719,7 @@ export default function App() {
                     onChange={handleSheetChange}
                     onSaveNow={persistSheetNow}
                     onCreateNew={() => handleCreateNewCharacter()}
+                    onRollRecorded={handleSheetRollRecorded}
                   />
                 ))}
 
@@ -591,6 +727,7 @@ export default function App() {
                 <GmSessionsTab
                   onOpenCloudConfig={() => setCloudModalOpen(true)}
                   myCharacters={characters}
+                  onActiveSessionChange={setSelectedGmSessionId}
                 />
               )}
 
@@ -661,6 +798,16 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      {user &&
+        createElement("sanctuary-dice", {
+          ref: sanctuaryRef,
+          "session-id": activeSessionId,
+          "player-id": user.id,
+          "player-name": sanctuaryPlayerName,
+          role: sanctuaryRole,
+          theme: "asas-de-anjo",
+        })}
     </div>
   );
 }
