@@ -102,7 +102,7 @@ export const SANCTUARY_3D_DICE_CSS = `
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.35);
   filter: blur(4px);
-  animation: sd3d-shadow-bounce 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--sd-delay, 0ms) both;
+  animation: sd3d-shadow-bounce 2.7s cubic-bezier(0.22, 1, 0.36, 1) var(--sd-delay, 0ms) both;
 }
 .sd3d-cube {
   width: 50px;
@@ -110,7 +110,7 @@ export const SANCTUARY_3D_DICE_CSS = `
   position: relative;
   transform-style: preserve-3d;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  animation: sd3d-cube-roll 0.78s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--sd-delay, 0ms) both;
+  animation: sd3d-cube-roll 2.8s cubic-bezier(0.16, 0.88, 0.28, 1.04) var(--sd-delay, 0ms) both;
 }
 .sd3d-cube-face {
   position: absolute;
@@ -143,7 +143,7 @@ export const SANCTUARY_3D_DICE_CSS = `
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: sd3d-poly-roll 0.78s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--sd-delay, 0ms) both;
+  animation: sd3d-poly-roll 2.8s cubic-bezier(0.16, 0.88, 0.28, 1.04) var(--sd-delay, 0ms) both;
 }
 .sd3d-poly-back {
   position: absolute;
@@ -169,7 +169,7 @@ export const SANCTUARY_3D_DICE_CSS = `
   font-size: 18px;
   font-weight: 800;
   color: var(--sd-text, var(--text-primary, #f6efe0));
-  animation: sd3d-val-reveal 0.78s ease-out var(--sd-delay, 0ms) both;
+  animation: sd3d-val-reveal 2.8s ease-out var(--sd-delay, 0ms) both;
 }
 .sd3d-poly-val.is-d4 {
   padding-top: 12px;
@@ -201,7 +201,7 @@ export const SANCTUARY_3D_DICE_CSS = `
   letter-spacing: 0.04em;
   color: var(--sd-muted, var(--text-secondary, #b5aa98));
   text-transform: uppercase;
-  animation: sd3d-val-reveal 0.78s ease-out var(--sd-delay, 0ms) both;
+  animation: sd3d-val-reveal 2.8s ease-out var(--sd-delay, 0ms) both;
 }
 .sd3d-die-wrap.is-neg .sd3d-die-tag {
   color: var(--sd-danger, var(--danger, #de4c4c));
@@ -209,13 +209,16 @@ export const SANCTUARY_3D_DICE_CSS = `
 
 @keyframes sd3d-cube-roll {
   0% {
-    transform: translateY(-28px) scale(0.75) rotateX(calc(var(--rx, 0deg) + 540deg)) rotateY(calc(var(--ry, 0deg) + 720deg)) rotateZ(180deg);
+    transform: translateY(-32px) scale(0.74) rotateX(calc(var(--rx, 0deg) + 1080deg)) rotateY(calc(var(--ry, 0deg) + 1440deg)) rotateZ(360deg);
   }
-  58% {
-    transform: translateY(4px) scale(1.06) rotateX(calc(var(--rx, 0deg) + 28deg)) rotateY(calc(var(--ry, 0deg) + 22deg)) rotateZ(10deg);
+  45% {
+    transform: translateY(5px) scale(1.06) rotateX(calc(var(--rx, 0deg) + 360deg)) rotateY(calc(var(--ry, 0deg) + 540deg)) rotateZ(120deg);
   }
-  78% {
-    transform: translateY(-6px) scale(0.98) rotateX(calc(var(--rx, 0deg) - 8deg)) rotateY(calc(var(--ry, 0deg) - 8deg)) rotateZ(-4deg);
+  72% {
+    transform: translateY(-8px) scale(0.98) rotateX(calc(var(--rx, 0deg) + 45deg)) rotateY(calc(var(--ry, 0deg) + 60deg)) rotateZ(18deg);
+  }
+  88% {
+    transform: translateY(2px) scale(1.02) rotateX(calc(var(--rx, 0deg) - 6deg)) rotateY(calc(var(--ry, 0deg) - 6deg)) rotateZ(-4deg);
   }
   100% {
     transform: translateY(0) scale(1) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(0deg);
@@ -224,13 +227,16 @@ export const SANCTUARY_3D_DICE_CSS = `
 
 @keyframes sd3d-poly-roll {
   0% {
-    transform: translateY(-30px) scale(0.72) rotateX(540deg) rotateY(720deg) rotateZ(-220deg);
+    transform: translateY(-34px) scale(0.72) rotateX(1080deg) rotateY(1440deg) rotateZ(-360deg);
   }
-  56% {
-    transform: translateY(4px) scale(1.07) rotateX(24deg) rotateY(-22deg) rotateZ(12deg);
+  45% {
+    transform: translateY(5px) scale(1.06) rotateX(360deg) rotateY(540deg) rotateZ(-120deg);
   }
-  78% {
-    transform: translateY(-6px) scale(0.98) rotateX(-8deg) rotateY(8deg) rotateZ(-4deg);
+  72% {
+    transform: translateY(-8px) scale(0.98) rotateX(40deg) rotateY(-45deg) rotateZ(16deg);
+  }
+  88% {
+    transform: translateY(2px) scale(1.02) rotateX(-6deg) rotateY(6deg) rotateZ(-4deg);
   }
   100% {
     transform: translateY(0) scale(1) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
@@ -239,14 +245,15 @@ export const SANCTUARY_3D_DICE_CSS = `
 
 @keyframes sd3d-shadow-bounce {
   0% { transform: scale(0.45); opacity: 0.2; }
-  58% { transform: scale(1.12); opacity: 0.6; }
-  78% { transform: scale(0.85); opacity: 0.35; }
+  45% { transform: scale(1.12); opacity: 0.55; }
+  72% { transform: scale(0.78); opacity: 0.3; }
+  88% { transform: scale(1.05); opacity: 0.58; }
   100% { transform: scale(1); opacity: 0.5; }
 }
 
 @keyframes sd3d-val-reveal {
-  0%, 55% { opacity: 0.12; transform: scale(0.78); }
-  85% { opacity: 1; transform: scale(1.12); }
+  0%, 82% { opacity: 0; transform: scale(0.7); }
+  93% { opacity: 1; transform: scale(1.12); }
   100% { opacity: 1; transform: scale(1); }
 }
 
@@ -271,8 +278,8 @@ export function renderSanctuary3DTrayHtml(dice: Sanctuary3DDieSpec[], rollKey: s
       const safeSides = Number.isFinite(die.sides) ? Math.max(2, Math.trunc(die.sides)) : 20;
       const safeValue = Number.isFinite(die.value) ? Math.trunc(die.value) : 1;
       const safeDelay = Number.isFinite(die.delayMs)
-        ? Math.max(0, Math.trunc(die.delayMs ?? 0))
-        : idx * 55;
+        ? Math.max(0, Math.min(180, Math.trunc(die.delayMs ?? 0)))
+        : Math.min(idx * 30, 180);
       const negClass = die.sign === -1 ? "is-neg" : "";
       const critClass = die.isCrit ? "is-crit" : die.isFumble ? "is-fumble" : "";
       const label = `${die.sign === -1 ? "-" : ""}d${safeSides}`;
