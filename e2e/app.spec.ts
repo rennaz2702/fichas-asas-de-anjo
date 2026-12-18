@@ -79,8 +79,12 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByTestId("bard-technique-btn")).toHaveText("Técnica de Bardo");
     await page.getByLabel("Rolar FOR", { exact: true }).click();
     await expect(page.getByTestId("dice-roll-panel")).toBeVisible();
+    await expect(page.getByTestId("sanctuary-3d-tray")).toBeVisible();
     await expect(page.getByTestId("dice-roll-panel").getByText(/Atributo: FOR/i)).toBeVisible();
-    await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
+    await page
+      .getByTestId("dice-roll-panel")
+      .getByRole("button", { name: "Fechar", exact: true })
+      .click();
     await expect(page.getByTestId("dice-roll-panel")).toHaveCount(0);
     await page.getByRole("button", { name: /Combate/i }).click();
     await expect(page.getByText(/Armas/i).first()).toBeVisible();
@@ -99,7 +103,10 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.getByTestId("dice-roll-panel").getByRole("button", { name: /Dano Crítico/i }),
     ).toBeVisible();
-    await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
+    await page
+      .getByTestId("dice-roll-panel")
+      .getByRole("button", { name: "Fechar", exact: true })
+      .click();
     await page.getByRole("button", { name: /Adicionar Feitiço/i }).click();
     await page
       .locator(".rpg-card-elevated")
@@ -112,7 +119,11 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.getByTestId("dice-roll-panel").getByText(/Faísca Incandescente/i),
     ).toBeVisible();
-    await page.getByTestId("dice-roll-panel").getByRole("button", { name: "Fechar" }).click();
+    await page
+      .getByTestId("dice-roll-panel")
+      .getByRole("button", { name: "Fechar", exact: true })
+      .click();
+    await expect(page.getByTestId("dice-roll-panel")).toHaveCount(0);
     await page.getByRole("button", { name: /Adicionar Habilidade/i }).click();
     await expect(page.getByText(/Explosão Arcana/i).first()).toBeVisible();
     await expect(page.getByText(/Ativa • 8 MN/i).first()).toBeVisible();
@@ -237,5 +248,12 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.locator("p").filter({ hasText: /Fichas vinculadas:.*Kaelen E2E/i }),
     ).toBeVisible();
+
+    // 8. Validar página standalone fora do sistema (Sanctuary Dice 3D Demo)
+    await page.goto("/sanctuary-dice-demo.html");
+    await expect(page.getByRole("heading", { name: /Sanctuary Dice 3D/i })).toBeVisible();
+    await expect(page.getByTestId("standalone-3d-tray")).toBeVisible();
+    await page.getByRole("button", { name: /Rolar 3D/i }).click();
+    await expect(page.locator("#total-value")).not.toHaveText("—");
   });
 });

@@ -1,8 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Dices, Flame, Swords } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Dices, Flame, Swords, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import type { WeaponEntry } from "../../types/rpg";
 import { type DiceRollResult, parseCritMultiplier } from "../../utils/diceRoller";
+import {
+  renderSanctuary3DTrayHtml,
+  SANCTUARY_3D_DICE_CSS,
+  type Sanctuary3DDieSpec,
+} from "../../vendor/sanctuary-dice/sanctuary3dRenderer";
 import { MOTION_EASE } from "../ui/MotionPrimitives";
 
 interface DiceRollModalProps {
@@ -12,47 +17,6 @@ interface DiceRollModalProps {
   onRollDamage: (weapon: WeaponEntry, isCrit: boolean) => void;
   onClearHistory: () => void;
   onClose: () => void;
-}
-
-function TumblingD20({ previewValue }: { previewValue: number }) {
-  return (
-    <motion.div
-      animate={{
-        rotate: [0, 110, 230, 360],
-        scale: [0.92, 1.1, 0.96, 1.04],
-      }}
-      transition={{
-        duration: 0.48,
-        repeat: Number.POSITIVE_INFINITY,
-        ease: "easeInOut",
-      }}
-      className="relative flex h-16 w-16 items-center justify-center"
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 64 64" className="h-16 w-16 drop-shadow-[0_4px_12px_rgba(207,168,74,0.35)]">
-        <polygon
-          points="32,4 58,18 58,46 32,60 6,46 6,18"
-          fill="var(--accent-soft)"
-          stroke="var(--accent)"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        <polygon
-          points="32,12 50,24 44,46 20,46 14,24"
-          fill="none"
-          stroke="var(--accent)"
-          strokeOpacity="0.45"
-          strokeWidth="1.5"
-        />
-      </svg>
-      <span
-        className="font-display absolute text-lg font-bold"
-        style={{ color: "var(--accent-strong)" }}
-      >
-        {previewValue}
-      </span>
-    </motion.div>
-  );
 }
 
 export function DiceRollModal({
@@ -66,29 +30,40 @@ export function DiceRollModal({
   const prefersReducedMotion = useReducedMotion();
   const latest = rollHistory[0];
   const [isRolling, setIsRolling] = useState(false);
-  const [previewFace, setPreviewFace] = useState(20);
+
+  const trayHtml = useMemo(() => {
+    if (!latest) return "";
+    const specs: Sanctuary3DDieSpec[] = [];
+    for (const term of latest.terms) {
+      for (const val of term.rolls) {
+        specs.push({
+          sides: term.sides,
+          value: val,
+          sign: term.sign,
+          isCrit: term.sides === 20 && latest.isCrit && val === latest.naturalD20,
+          isFumble: term.sides === 20 && latest.isFumble && val === 1,
+        });
+      }
+    }
+    return renderSanctuary3DTrayHtml(specs, latest.id);
+  }, [latest]);
 
   useEffect(() => {
     if (!open || !latest) {
       setIsRolling(false);
       return;
     }
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion || latest.terms.length === 0) {
       setIsRolling(false);
       return;
     }
 
     setIsRolling(true);
-    const interval = window.setInterval(() => {
-      setPreviewFace(Math.floor(Math.random() * 20) + 1);
-    }, 65);
     const timer = window.setTimeout(() => {
-      window.clearInterval(interval);
       setIsRolling(false);
-    }, 480);
+    }, 760);
 
     return () => {
-      window.clearInterval(interval);
       window.clearTimeout(timer);
     };
   }, [open, latest?.id, prefersReducedMotion, latest]);
@@ -120,7 +95,7 @@ export function DiceRollModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.2, ease: MOTION_EASE }}
-            className="rpg-card max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto p-5 shadow-2xl"
+            className="rpg-card max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto p-5 shadow-2xl"
             style={{
               borderColor: isRolling
                 ? "var(--accent)"
@@ -171,10 +146,13 @@ export function DiceRollModal({
                 </div>
               </div>
 
-              {!isRolling && (
+              <div className="flex shrink-0 items-center gap-2">
                 <motion.div
-                  initial={prefersReducedMotion ? false : { scale: 0.78, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
+                  initial={false}
+                  animate={{
+                    opacity: isRolling ? 0.25 : 1,
+                    scale: isRolling ? 0.92 : 1,
+                  }}
                   transition={{ duration: 0.22, ease: MOTION_EASE }}
                   className="font-display shrink-0 rounded-md border px-3.5 py-1.5 text-2xl font-bold"
                   style={{
@@ -198,26 +176,40 @@ export function DiceRollModal({
                           : "var(--accent)",
                   }}
                 >
-                  {latest.terms.length === 0 && latest.flatModifier === 0 ? "—" : latest.total}
+                  {isRolling
+                    ? "..."
+                    : latest.terms.length === 0 && latest.flatModifier === 0
+                      ? "—"
+                      : latest.total}
                 </motion.div>
-              )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Fechar pop-up"
+                  className="rpg-btn-secondary flex min-h-[44px] min-w-[44px] items-center justify-center !p-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
-            {/* Rolling Animation OR Result Breakdown */}
+            {/* 3D Sanctuary Dice Stage (sempre montado para animação 3D pousar nas faces) */}
+            {trayHtml && (
+              <div>
+                <style>{SANCTUARY_3D_DICE_CSS}</style>
+                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: deterministic SVG/CSS 3D dice markup with numeric values only */}
+                <div key={latest.id} dangerouslySetInnerHTML={{ __html: trayHtml }} />
+              </div>
+            )}
+
+            {/* Result Breakdown */}
             {isRolling ? (
-              <div
-                className="flex flex-col items-center justify-center gap-2 rounded-lg border py-5"
-                style={{
-                  borderColor: "var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                }}
-              >
-                <TumblingD20 previewValue={previewFace} />
+              <div className="py-1 text-center">
                 <span
                   className="font-gothic text-xs uppercase tracking-widest"
                   style={{ color: "var(--accent)" }}
                 >
-                  Rolando dados...
+                  Rolando dados 3D...
                 </span>
               </div>
             ) : (

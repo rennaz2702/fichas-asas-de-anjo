@@ -7,6 +7,11 @@ import type {
   SanctuarySyncStatus,
   SanctuaryVisibility,
 } from "./index";
+import {
+  renderSanctuary3DTrayHtml,
+  SANCTUARY_3D_DICE_CSS,
+  type Sanctuary3DDieSpec,
+} from "./sanctuary3dRenderer";
 
 const RETRO_THEMES: Record<
   string,
@@ -98,11 +103,12 @@ function parseFormula(raw: string): {
   const terms: Array<{ count: number; sides: number; sign: 1 | -1 }> = [];
   let modifier = 0;
 
-  const re = /([+-]?)\s*(\d+)\s*d\s*(\d+)|([+-]?)\s*(\d+)(?!\s*d\s*\d)/gi;
+  const re = /([+-]?)\s*(\d*)\s*d\s*(\d+)|([+-]?)\s*(\d+)(?!\s*d)/gi;
   for (const m of cleaned.matchAll(re)) {
-    if (m[2] && m[3]) {
+    if (m[3]) {
       const sign: 1 | -1 = m[1] === "-" ? -1 : 1;
-      const count = Math.min(50, Math.max(1, Number.parseInt(m[2], 10)));
+      const rawCount = m[2] ? Number.parseInt(m[2], 10) : 1;
+      const count = Math.min(50, Math.max(1, rawCount));
       const sides = Math.min(1000, Math.max(2, Number.parseInt(m[3], 10)));
       terms.push({ count, sides, sign });
     } else if (m[5]) {
@@ -422,8 +428,8 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
           text-transform: uppercase;
         }
         .close-btn {
-          min-width: 36px;
-          min-height: 36px;
+          min-width: 44px;
+          min-height: 44px;
           border-radius: 6px;
           border: 1px solid var(--sd-border-subtle);
           background: var(--sd-input);
@@ -480,7 +486,7 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
           gap: 6px;
         }
         .die-btn {
-          min-height: 40px;
+          min-height: 44px;
           border-radius: 6px;
           border: 1px solid var(--sd-border-subtle);
           background: var(--sd-surface);
@@ -492,7 +498,7 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
         }
         .die-btn:hover { border-color: var(--sd-accent); color: var(--sd-accent); }
         .hidden-btn {
-          min-height: 36px;
+          min-height: 44px;
           padding: 4px 10px;
           border-radius: 6px;
           border: 1px solid ${this.hiddenMode ? "var(--sd-accent)" : "var(--sd-border-subtle)"};
@@ -533,6 +539,26 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
           background: var(--sd-accent-soft);
           border: 1px solid var(--sd-border-subtle);
         }
+        .sd3d-stage-wrap {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .sd3d-summary {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          font-size: 12px;
+          color: var(--sd-muted);
+          padding: 0 2px;
+        }
+        .sd3d-summary strong {
+          font-family: 'Cinzel', Georgia, serif;
+          font-size: 15px;
+          color: var(--sd-accent);
+        }
+        ${SANCTUARY_3D_DICE_CSS}
       </style>
       <div class="backdrop" id="sd-backdrop" role="dialog" aria-modal="true" aria-label="Sanctuary Dice">
         <div class="panel" id="sd-panel">
@@ -563,6 +589,43 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
                 )
                 .join("")}
             </div>
+            ${(() => {
+              const latestRoll = visibleHistory[0];
+              if (!latestRoll) return "";
+              const specs: Sanctuary3DDieSpec[] = [];
+              for (const term of latestRoll.diceResults) {
+                for (const val of term.rolls) {
+                  specs.push({
+                    sides: term.sides,
+                    value: val,
+                    sign: term.sign,
+                    isCrit: term.sides === 20 && val === 20,
+                    isFumble: term.sides === 20 && val === 1,
+                  });
+                }
+              }
+              const diceSummary = latestRoll.diceResults
+                .map(
+                  (t) =>
+                    `${t.sign < 0 ? "-" : ""}${t.rolls.length}d${t.sides}: [${t.rolls.join(", ")}]`,
+                )
+                .join(" ");
+              const modStr =
+                latestRoll.modifier !== 0
+                  ? latestRoll.modifier > 0
+                    ? ` + ${latestRoll.modifier}`
+                    : ` - ${Math.abs(latestRoll.modifier)}`
+                  : "";
+              return `
+                <div class="sd3d-stage-wrap">
+                  ${renderSanctuary3DTrayHtml(specs, latestRoll.id)}
+                  <div class="sd3d-summary">
+                    <span>${this.escapeHtml(diceSummary + modStr)}</span>
+                    <span>Total: <strong>${latestRoll.total}</strong></span>
+                  </div>
+                </div>
+              `;
+            })()}
             <div class="history" aria-live="polite">
               ${
                 visibleHistory.length === 0
@@ -635,7 +698,7 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
       }
     }
 
-    const dialog = this.root.querySelector<HTMLElement>(".dialog");
+    const dialog = this.root.querySelector<HTMLElement>("#sd-panel");
     dialog?.addEventListener("keydown", (e) => {
       if (e.key !== "Tab") return;
       const focusable = Array.from(
