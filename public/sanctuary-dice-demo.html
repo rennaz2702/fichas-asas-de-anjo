@@ -224,7 +224,7 @@
         border-radius: 999px;
         background: rgba(0, 0, 0, 0.45);
         filter: blur(4px);
-        animation: sd3d-shadow-bounce 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--sd-delay, 0ms) both;
+        animation: sd3d-shadow-bounce 2.7s cubic-bezier(0.22, 1, 0.36, 1) var(--sd-delay, 0ms) both;
       }
       .sd3d-cube {
         width: 50px;
@@ -232,7 +232,7 @@
         position: relative;
         transform-style: preserve-3d;
         transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-        animation: sd3d-cube-roll 0.78s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--sd-delay, 0ms) both;
+        animation: sd3d-cube-roll 2.8s cubic-bezier(0.16, 0.88, 0.28, 1.04) var(--sd-delay, 0ms) both;
       }
       .sd3d-cube-face {
         position: absolute;
@@ -263,7 +263,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        animation: sd3d-poly-roll 0.78s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--sd-delay, 0ms) both;
+        animation: sd3d-poly-roll 2.8s cubic-bezier(0.16, 0.88, 0.28, 1.04) var(--sd-delay, 0ms) both;
       }
       .sd3d-poly-back {
         position: absolute;
@@ -289,7 +289,7 @@
         font-weight: 800;
         color: var(--sd-text);
         text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
-        animation: sd3d-val-reveal 0.78s ease-out var(--sd-delay, 0ms) both;
+        animation: sd3d-val-reveal 2.8s ease-out var(--sd-delay, 0ms) both;
       }
       .sd3d-die-wrap.is-crit .sd3d-poly-val { color: #42a366; }
       .sd3d-die-wrap.is-fumble .sd3d-poly-val { color: #de4c4c; }
@@ -298,32 +298,36 @@
         font-weight: 700;
         color: var(--sd-muted);
         text-transform: uppercase;
+        animation: sd3d-val-reveal 2.8s ease-out var(--sd-delay, 0ms) both;
       }
       @keyframes sd3d-cube-roll {
-        0% { transform: translateY(-28px) scale(0.75) rotateX(calc(var(--rx, 0deg) + 540deg)) rotateY(calc(var(--ry, 0deg) + 720deg)) rotateZ(180deg); }
-        58% { transform: translateY(4px) scale(1.06) rotateX(calc(var(--rx, 0deg) + 28deg)) rotateY(calc(var(--ry, 0deg) + 22deg)) rotateZ(10deg); }
-        78% { transform: translateY(-6px) scale(0.98) rotateX(calc(var(--rx, 0deg) - 8deg)) rotateY(calc(var(--ry, 0deg) - 8deg)) rotateZ(-4deg); }
+        0% { transform: translateY(-32px) scale(0.74) rotateX(calc(var(--rx, 0deg) + 1080deg)) rotateY(calc(var(--ry, 0deg) + 1440deg)) rotateZ(360deg); }
+        45% { transform: translateY(5px) scale(1.06) rotateX(calc(var(--rx, 0deg) + 360deg)) rotateY(calc(var(--ry, 0deg) + 540deg)) rotateZ(120deg); }
+        72% { transform: translateY(-8px) scale(0.98) rotateX(calc(var(--rx, 0deg) + 45deg)) rotateY(calc(var(--ry, 0deg) + 60deg)) rotateZ(18deg); }
+        88% { transform: translateY(2px) scale(1.02) rotateX(calc(var(--rx, 0deg) - 6deg)) rotateY(calc(var(--ry, 0deg) - 6deg)) rotateZ(-4deg); }
         100% { transform: translateY(0) scale(1) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(0deg); }
       }
       @keyframes sd3d-poly-roll {
-        0% { transform: translateY(-30px) scale(0.72) rotateX(540deg) rotateY(720deg) rotateZ(-220deg); }
-        56% { transform: translateY(4px) scale(1.07) rotateX(24deg) rotateY(-22deg) rotateZ(12deg); }
-        78% { transform: translateY(-6px) scale(0.98) rotateX(-8deg) rotateY(8deg) rotateZ(-4deg); }
+        0% { transform: translateY(-34px) scale(0.72) rotateX(1080deg) rotateY(1440deg) rotateZ(-360deg); }
+        45% { transform: translateY(5px) scale(1.06) rotateX(360deg) rotateY(540deg) rotateZ(-120deg); }
+        72% { transform: translateY(-8px) scale(0.98) rotateX(40deg) rotateY(-45deg) rotateZ(16deg); }
+        88% { transform: translateY(2px) scale(1.02) rotateX(-6deg) rotateY(6deg) rotateZ(-4deg); }
         100% { transform: translateY(0) scale(1) rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
       }
       @keyframes sd3d-shadow-bounce {
         0% { transform: scale(0.45); opacity: 0.2; }
-        58% { transform: scale(1.12); opacity: 0.6; }
-        78% { transform: scale(0.85); opacity: 0.35; }
+        45% { transform: scale(1.12); opacity: 0.55; }
+        72% { transform: scale(0.78); opacity: 0.3; }
+        88% { transform: scale(1.05); opacity: 0.58; }
         100% { transform: scale(1); opacity: 0.5; }
       }
       @keyframes sd3d-val-reveal {
-        0%, 55% { opacity: 0.15; transform: scale(0.78); }
-        85% { opacity: 1; transform: scale(1.14); }
+        0%, 82% { opacity: 0; transform: scale(0.7); }
+        93% { opacity: 1; transform: scale(1.14); }
         100% { opacity: 1; transform: scale(1); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .sd3d-cube, .sd3d-poly, .sd3d-shadow, .sd3d-poly-val { animation: none !important; }
+        .sd3d-cube, .sd3d-poly, .sd3d-shadow, .sd3d-poly-val, .sd3d-die-tag { animation: none !important; }
       }
     </style>
   </head>
@@ -493,8 +497,13 @@
       const historyEl = document.getElementById("history");
       const formulaInput = document.getElementById("formula-input");
       const historyList = [];
+      let pendingTimer = null;
 
       function executeRoll(formula) {
+        if (pendingTimer !== null) {
+          clearTimeout(pendingTimer);
+          pendingTimer = null;
+        }
         const parsed = parseFormula(formula);
         const dice = [];
         let total = parsed.modifier;
@@ -517,7 +526,7 @@
 
         trayEl.innerHTML = dice
           .map((d, idx) => {
-            const delay = idx * 55;
+            const delay = Math.min(idx * 30, 180);
             const crit = d.sides === 20 && d.value === 20 ? "is-crit" : d.sides === 20 && d.value === 1 ? "is-fumble" : "";
             if (d.sides === 6) {
               const rot = CUBE_FACE[d.value] || CUBE_FACE[1];
@@ -560,21 +569,33 @@
           })
           .join("");
 
-        breakdownEl.textContent = `${parsed.label} → ${parts.join(" ")}`;
-        totalEl.textContent = String(total);
+        const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const finishRoll = () => {
+          pendingTimer = null;
+          breakdownEl.textContent = `${parsed.label} → ${parts.join(" ")}`;
+          totalEl.textContent = String(total);
 
-        historyList.unshift({ label: parsed.label, detail: parts.join(" "), total });
-        if (historyList.length > 20) historyList.pop();
-        historyEl.innerHTML = historyList
-          .map(
-            (h) => `
-              <div class="hist-item">
-                <span><strong>${escapeHtml(h.label)}</strong> • ${escapeHtml(h.detail)}</span>
-                <strong style="color: var(--sd-accent); font-size: 14px;">${h.total}</strong>
-              </div>
-            `,
-          )
-          .join("");
+          historyList.unshift({ label: parsed.label, detail: parts.join(" "), total });
+          if (historyList.length > 20) historyList.pop();
+          historyEl.innerHTML = historyList
+            .map(
+              (h) => `
+                <div class="hist-item">
+                  <span><strong>${escapeHtml(h.label)}</strong> • ${escapeHtml(h.detail)}</span>
+                  <strong style="color: var(--sd-accent); font-size: 14px;">${h.total}</strong>
+                </div>
+              `,
+            )
+            .join("");
+        };
+
+        if (reducedMotion) {
+          finishRoll();
+        } else {
+          breakdownEl.textContent = `Rolando dados 3D (${parsed.label})...`;
+          totalEl.textContent = "...";
+          pendingTimer = setTimeout(finishRoll, 3000);
+        }
       }
 
       document.getElementById("roll-form").addEventListener("submit", (e) => {

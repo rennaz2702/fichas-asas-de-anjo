@@ -254,6 +254,7 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(page.getByRole("heading", { name: /Sanctuary Dice 3D/i })).toBeVisible();
     await expect(page.getByTestId("standalone-3d-tray")).toBeVisible();
     await page.getByRole("button", { name: /Rolar 3D/i }).click();
-    await expect(page.locator("#total-value")).not.toHaveText("—");
+    await expect(page.locator("#total-value")).toHaveText("...");
+    await expect(page.locator("#total-value")).toHaveText(/^\d+$/, { timeout: 6000 });
   });
 });

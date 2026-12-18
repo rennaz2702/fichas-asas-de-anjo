@@ -29,7 +29,13 @@ export function DiceRollModal({
 }: DiceRollModalProps) {
   const prefersReducedMotion = useReducedMotion();
   const latest = rollHistory[0];
-  const [isRolling, setIsRolling] = useState(false);
+  const [revealedRollId, setRevealedRollId] = useState<string | null>(null);
+  const latestId = latest?.id ?? null;
+  const latestTermCount = latest?.terms.length ?? 0;
+
+  const isRolling = Boolean(
+    open && latestId && !prefersReducedMotion && latestTermCount > 0 && revealedRollId !== latestId,
+  );
 
   const trayHtml = useMemo(() => {
     if (!latest) return "";
@@ -49,24 +55,22 @@ export function DiceRollModal({
   }, [latest]);
 
   useEffect(() => {
-    if (!open || !latest) {
-      setIsRolling(false);
+    if (!open || !latestId) {
       return;
     }
-    if (prefersReducedMotion || latest.terms.length === 0) {
-      setIsRolling(false);
+    if (prefersReducedMotion || latestTermCount === 0) {
+      setRevealedRollId(latestId);
       return;
     }
 
-    setIsRolling(true);
     const timer = window.setTimeout(() => {
-      setIsRolling(false);
-    }, 760);
+      setRevealedRollId(latestId);
+    }, 3000);
 
     return () => {
       window.clearTimeout(timer);
     };
-  }, [open, latest?.id, prefersReducedMotion, latest]);
+  }, [open, latestId, prefersReducedMotion, latestTermCount]);
 
   const attackWeapon =
     latest && latest.category === "ataque" && latest.weaponId
@@ -151,7 +155,7 @@ export function DiceRollModal({
                   initial={false}
                   animate={{
                     opacity: isRolling ? 0.25 : 1,
-                    scale: isRolling ? 0.92 : 1,
+                    scale: prefersReducedMotion ? 1 : isRolling ? 0.92 : 1,
                   }}
                   transition={{ duration: 0.22, ease: MOTION_EASE }}
                   className="font-display shrink-0 rounded-md border px-3.5 py-1.5 text-2xl font-bold"

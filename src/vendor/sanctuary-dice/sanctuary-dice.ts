@@ -130,6 +130,8 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
   private history: RollRecord[] = [];
   private syncStatus: SanctuarySyncStatus = "conectado";
   private hiddenMode = false;
+  private rollingRollId: string | null = null;
+  private rollTimer: number | null = null;
   private boundTrigger: Element | null = null;
   private boundKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && this.isOpen) {
@@ -158,6 +160,10 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
 
   disconnectedCallback() {
     window.removeEventListener("keydown", this.boundKeyDown);
+    if (this.rollTimer !== null) {
+      window.clearTimeout(this.rollTimer);
+      this.rollTimer = null;
+    }
     this.detachTrigger();
   }
 
@@ -282,6 +288,11 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
       timestamp: new Date().toISOString(),
     };
 
+    if (this.rollTimer !== null) {
+      window.clearTimeout(this.rollTimer);
+      this.rollTimer = null;
+    }
+    this.rollingRollId = record.id;
     this.history = [record, ...this.history].slice(0, 60);
     this.render();
 
@@ -292,6 +303,40 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
         composed: true,
       }),
     );
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    const finishRoll = () => {
+      this.rollingRollId = null;
+      this.rollTimer = null;
+      const summaryEl = this.root.querySelector<HTMLElement>(".sd3d-summary");
+      if (summaryEl && this.history[0]?.id === record.id) {
+        const diceSummary = record.diceResults
+          .map(
+            (t) => `${t.sign < 0 ? "-" : ""}${t.rolls.length}d${t.sides}: [${t.rolls.join(", ")}]`,
+          )
+          .join(" ");
+        const modStr =
+          record.modifier !== 0
+            ? record.modifier > 0
+              ? ` + ${record.modifier}`
+              : ` - ${Math.abs(record.modifier)}`
+            : "";
+        summaryEl.innerHTML = `<span>${this.escapeHtml(diceSummary + modStr)}</span><span>Total: <strong>${record.total}</strong></span>`;
+      }
+      const histEl = this.root.querySelector<HTMLElement>(".history");
+      if (histEl) {
+        histEl.innerHTML = this.buildHistoryHtml();
+      }
+    };
+
+    if (reducedMotion) {
+      finishRoll();
+    } else {
+      this.rollTimer = window.setTimeout(finishRoll, 3000);
+    }
   }
 
   private render() {
@@ -558,6 +603,9 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
           font-size: 15px;
           color: var(--sd-accent);
         }
+        @media (prefers-reduced-motion: reduce) {
+          .backdrop, .panel { animation: none !important; }
+        }
         ${SANCTUARY_3D_DICE_CSS}
       </style>
       <div class="backdrop" id="sd-backdrop" role="dialog" aria-modal="true" aria-label="Sanctuary Dice">
@@ -604,6 +652,7 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
                   });
                 }
               }
+              const isRollingNow = this.rollingRollId === latestRoll.id;
               const diceSummary = latestRoll.diceResults
                 .map(
                   (t) =>
@@ -620,43 +669,17 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
                 <div class="sd3d-stage-wrap">
                   ${renderSanctuary3DTrayHtml(specs, latestRoll.id)}
                   <div class="sd3d-summary">
-                    <span>${this.escapeHtml(diceSummary + modStr)}</span>
-                    <span>Total: <strong>${latestRoll.total}</strong></span>
+                    ${
+                      isRollingNow
+                        ? `<span>Rolando dados 3D...</span><span>Total: <strong>...</strong></span>`
+                        : `<span>${this.escapeHtml(diceSummary + modStr)}</span><span>Total: <strong>${latestRoll.total}</strong></span>`
+                    }
                   </div>
                 </div>
               `;
             })()}
             <div class="history" aria-live="polite">
-              ${
-                visibleHistory.length === 0
-                  ? `<div style="text-align:center;font-size:12px;color:var(--sd-muted);padding:12px 0;">Nenhuma rolagem registrada nesta mesa ainda.</div>`
-                  : visibleHistory
-                      .map((r) => {
-                        const diceText = r.diceResults
-                          .map(
-                            (t) =>
-                              `${t.sign < 0 ? "-" : ""}${t.rolls.length}d${t.sides}: [${t.rolls.join(", ")}]`,
-                          )
-                          .join(" ");
-                        const modText =
-                          r.modifier !== 0
-                            ? r.modifier > 0
-                              ? ` +${r.modifier}`
-                              : ` ${r.modifier}`
-                            : "";
-                        const secretBadge = r.visibility === "mestre" ? " [OCULTO]" : "";
-                        return `
-                          <div class="hist-item">
-                            <div>
-                              <div class="hist-actor">${this.escapeHtml(r.actor)}${secretBadge} • ${this.escapeHtml(r.label)}</div>
-                              <div class="hist-detail">${this.escapeHtml(diceText + modText)}</div>
-                            </div>
-                            <div class="hist-total">${r.total}</div>
-                          </div>
-                        `;
-                      })
-                      .join("")
-              }
+              ${this.buildHistoryHtml()}
             </div>
           </div>
         </div>
@@ -718,6 +741,37 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
         first.focus();
       }
     });
+  }
+
+  private buildHistoryHtml(): string {
+    const visibleHistory = this.history.filter(
+      (r) =>
+        (r.visibility !== "mestre" || this.diceRole === "mestre") && r.id !== this.rollingRollId,
+    );
+    if (visibleHistory.length === 0) {
+      return `<div style="text-align:center;font-size:12px;color:var(--sd-muted);padding:12px 0;">Nenhuma rolagem registrada nesta mesa ainda.</div>`;
+    }
+    return visibleHistory
+      .map((r) => {
+        const diceText = r.diceResults
+          .map(
+            (t) => `${t.sign < 0 ? "-" : ""}${t.rolls.length}d${t.sides}: [${t.rolls.join(", ")}]`,
+          )
+          .join(" ");
+        const modText =
+          r.modifier !== 0 ? (r.modifier > 0 ? ` +${r.modifier}` : ` ${r.modifier}`) : "";
+        const secretBadge = r.visibility === "mestre" ? " [OCULTO]" : "";
+        return `
+          <div class="hist-item">
+            <div>
+              <div class="hist-actor">${this.escapeHtml(r.actor)}${secretBadge} • ${this.escapeHtml(r.label)}</div>
+              <div class="hist-detail">${this.escapeHtml(diceText + modText)}</div>
+            </div>
+            <div class="hist-total">${r.total}</div>
+          </div>
+        `;
+      })
+      .join("");
   }
 
   private escapeHtml(str: string): string {
