@@ -36,18 +36,29 @@ export interface DiceRollResult {
 
 export type RngFn = () => number;
 
-function defaultRng(): number {
+function secureRandomInt(safeSides: number): number {
   if (typeof globalThis.crypto !== "undefined" && globalThis.crypto.getRandomValues) {
+    // Rejection sampling eliminates modulo/floating-point bias for any die size (d6, d10, d12, d20, etc.)
+    const limit = Math.floor(0x100000000 / safeSides) * safeSides;
     const buf = new Uint32Array(1);
-    globalThis.crypto.getRandomValues(buf);
-    return buf[0] / 0x100000000;
+    while (true) {
+      globalThis.crypto.getRandomValues(buf);
+      if (buf[0] < limit) {
+        return (buf[0] % safeSides) + 1;
+      }
+    }
   }
-  return Math.random();
+  return Math.floor(Math.random() * safeSides) + 1;
 }
 
-export function rollDie(sides: number, rng: RngFn = defaultRng): number {
-  const safeSides = Math.max(2, Math.floor(sides));
-  return Math.floor(rng() * safeSides) + 1;
+export function rollDie(sides: number, rng?: RngFn): number {
+  const safeSides = Number.isFinite(sides)
+    ? Math.min(0xffffffff, Math.max(2, Math.floor(sides)))
+    : 2;
+  if (rng) {
+    return Math.floor(rng() * safeSides) + 1;
+  }
+  return secureRandomInt(safeSides);
 }
 
 export function parseCritMultiplier(critText: string): number {
@@ -126,13 +137,12 @@ export function rollDiceExpression(
     rng?: RngFn;
   },
 ): DiceRollResult {
-  const rng = opts.rng ?? defaultRng;
   const parsed = parseDiceExpression(expr, opts.diceCountMultiplier ?? 1);
   const terms: DiceTermResult[] = parsed.terms.map((t) => {
     const rolls: number[] = [];
     let sum = 0;
     for (let i = 0; i < t.count; i += 1) {
-      const val = rollDie(t.sides, rng);
+      const val = rollDie(t.sides, opts.rng);
       rolls.push(val);
       sum += val;
     }

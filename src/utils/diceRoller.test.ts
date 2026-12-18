@@ -6,6 +6,7 @@ import {
   parseCritMultiplier,
   parseDiceExpression,
   rollAttributeTest,
+  rollDie,
   rollSkillTest,
   rollSpellEffect,
   rollWeaponAttack,
@@ -219,5 +220,24 @@ describe("Virtual Dice Roller (Asas de Anjo RPG)", () => {
       "damage",
     );
     expect(spellDmg.formula).toBe("4d4 + 2");
+  });
+
+  it("maintains uniform CSPRNG distribution without modulo bias across d4, d6, d8, d10, d12, and d20", () => {
+    const diceSizes = [4, 6, 8, 10, 12, 20] as const;
+    const sampleSize = 6000;
+    for (const sides of diceSizes) {
+      const counts = new Array<number>(sides).fill(0);
+      for (let i = 0; i < sampleSize; i += 1) {
+        const val = rollDie(sides);
+        expect(val).toBeGreaterThanOrEqual(1);
+        expect(val).toBeLessThanOrEqual(sides);
+        counts[val - 1] += 1;
+      }
+      const expected = sampleSize / sides;
+      for (const count of counts) {
+        expect(count).toBeGreaterThan(expected * 0.72);
+        expect(count).toBeLessThan(expected * 1.28);
+      }
+    }
   });
 });

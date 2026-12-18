@@ -1,3 +1,4 @@
+import { rollDie } from "../../utils/diceRoller";
 import type {
   RollRecord,
   SanctuaryDiceElement,
@@ -246,7 +247,7 @@ class SanctuaryDiceComponent extends HTMLElement implements SanctuaryDiceElement
     const diceResults: SanctuaryDiceTermResult[] = terms.map((t) => {
       const rolls: number[] = [];
       for (let i = 0; i < t.count; i += 1) {
-        rolls.push(Math.floor(Math.random() * t.sides) + 1);
+        rolls.push(rollDie(t.sides));
       }
       return { sides: t.sides, rolls, sign: t.sign };
     });
