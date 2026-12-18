@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sanctuary Dice 3D — Teste Standalone</title>
+    <style>
+      :root {
+        --sd-bg: #0c0a0f;
+        --sd-surface: #17131d;
+        --sd-input: #100d15;
+        --sd-border: #6e5525;
+        --sd-border-subtle: rgba(207, 168, 74, 0.28);
+        --sd-text: #f3ead6;
+        --sd-muted: #a69880;
+        --sd-accent: #cfa84a;
+        --sd-accent-soft: rgba(207, 168, 74, 0.14);
+        --sd-btn-fg: #141008;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Georgia, "Times New Roman", serif;
+        background: radial-gradient(circle at 50% 0%, rgba(207, 168, 74, 0.12), var(--sd-bg) 62%);
+        color: var(--sd-text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 660px;
+        background: var(--sd-surface);
+        border: 1px solid var(--sd-border);
+        border-top: 3px solid var(--sd-accent);
+        border-radius: 14px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        overflow: hidden;
+      }
+
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--sd-border-subtle);
+      }
+
+      .title {
+        margin: 0;
+        font-size: 20px;
+        color: var(--sd-accent);
+        letter-spacing: 0.04em;
+      }
+
+      .subtitle {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--sd-muted);
+      }
+
+      .theme-select {
+        min-height: 44px;
+        background: var(--sd-input);
+        color: var(--sd-text);
+        border: 1px solid var(--sd-border-subtle);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+
+      .body {
+        padding: 18px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .form-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .input {
+        flex: 1 1 180px;
+        min-width: 0;
+        min-height: 44px;
+        background: var(--sd-input);
+        color: var(--sd-text);
+        border: 1px solid var(--sd-border-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 14px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .roll-btn {
+        min-height: 44px;
+        border: 1px solid var(--sd-accent);
+        background: var(--sd-accent);
+        color: var(--sd-btn-fg);
+        font-weight: 800;
+        font-size: 13px;
+        padding: 10px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .quick-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+        gap: 6px;
+      }
+
+      .preset-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .die-btn {
+        min-height: 44px;
+        background: var(--sd-input);
+        color: var(--sd-text);
+        border: 1px solid var(--sd-border-subtle);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .die-btn:hover {
+        border-color: var(--sd-accent);
+        color: var(--sd-accent);
+      }
+
+      .result-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--sd-border-subtle);
+        background: var(--sd-input);
+      }
+
+      .result-total {
+        font-size: 26px;
+        font-weight: 800;
+        color: var(--sd-accent);
+      }
+
+      .history {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 170px;
+        overflow-y: auto;
+        border-top: 1px solid var(--sd-border-subtle);
+        padding-top: 10px;
+      }
+
+      .hist-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: var(--sd-input);
+        border: 1px solid var(--sd-border-subtle);
+      }
+
+      /* 3D Dice Styles */
+      .sd3d-tray {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 20px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--sd-border-subtle);
+        background: radial-gradient(circle at 50% 35%, var(--sd-accent-soft), var(--sd-input) 78%);
+        min-height: 124px;
+        perspective: 900px;
+      }
+      .sd3d-die-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .sd3d-stage {
+        width: 68px;
+        height: 68px;
+        perspective: 520px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      .sd3d-shadow {
+        position: absolute;
+        bottom: 1px;
+        width: 46px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.45);
+        filter: blur(4px);
+        animation: sd3d-shadow-bounce 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--sd-delay, 0ms) both;
+      }
+      .sd3d-cube {
+        width: 50px;
+        height: 50px;
+        position: relative;
+        transform-style: preserve-3d;
+        transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+        animation: sd3d-cube-roll 0.78s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--sd-delay, 0ms) both;
+      }
+      .sd3d-cube-face {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        border: 2px solid var(--sd-accent);
+        background: linear-gradient(145deg, var(--sd-surface), var(--sd-bg));
+        color: var(--sd-accent);
+        font-size: 20px;
+        font-weight: 800;
+        box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.45);
+        backface-visibility: hidden;
+      }
+      .sd3d-cube-face.f1 { transform: rotateY(0deg) translateZ(25px); }
+      .sd3d-cube-face.f2 { transform: rotateY(90deg) translateZ(25px); }
+      .sd3d-cube-face.f3 { transform: rotateX(90deg) translateZ(25px); }
+      .sd3d-cube-face.f4 { transform: rotateX(-90deg) translateZ(25px); }
+      .sd3d-cube-face.f5 { transform: rotateY(-90deg) translateZ(25px); }
+      .sd3d-cube-face.f6 { transform: rotateY(180deg) translateZ(25px); }
+      .sd3d-poly {
+        width: 66px;
+        height: 66px;
+        position: relative;
+        transform-style: preserve-3d;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: sd3d-poly-roll 0.78s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--sd-delay, 0ms) both;
+      }
+      .sd3d-poly-back {
+        position: absolute;
+        inset: 0;
+        transform: translateZ(-8px) scale(0.95);
+        opacity: 0.55;
+        filter: brightness(0.65);
+      }
+      .sd3d-poly-front {
+        position: relative;
+        width: 66px;
+        height: 66px;
+        transform: translateZ(10px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+      }
+      .sd3d-poly-val {
+        position: relative;
+        z-index: 2;
+        font-size: 19px;
+        font-weight: 800;
+        color: var(--sd-text);
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+        animation: sd3d-val-reveal 0.78s ease-out var(--sd-delay, 0ms) both;
+      }
+      .sd3d-die-wrap.is-crit .sd3d-poly-val { color: #42a366; }
+      .sd3d-die-wrap.is-fumble .sd3d-poly-val { color: #de4c4c; }
+      .sd3d-die-tag {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--sd-muted);
+        text-transform: uppercase;
+      }
+      @keyframes sd3d-cube-roll {
+        0% { transform: translateY(-28px) scale(0.75) rotateX(calc(var(--rx, 0deg) + 540deg)) rotateY(calc(var(--ry, 0deg) + 720deg)) rotateZ(180deg); }
+        58% { transform: translateY(4px) scale(1.06) rotateX(calc(var(--rx, 0deg) + 28deg)) rotateY(calc(var(--ry, 0deg) + 22deg)) rotateZ(10deg); }
+        78% { transform: translateY(-6px) scale(0.98) rotateX(calc(var(--rx, 0deg) - 8deg)) rotateY(calc(var(--ry, 0deg) - 8deg)) rotateZ(-4deg); }
+        100% { transform: translateY(0) scale(1) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotateZ(0deg); }
+      }
+      @keyframes sd3d-poly-roll {
+        0% { transform: translateY(-30px) scale(0.72) rotateX(540deg) rotateY(720deg) rotateZ(-220deg); }
+        56% { transform: translateY(4px) scale(1.07) rotateX(24deg) rotateY(-22deg) rotateZ(12deg); }
+        78% { transform: translateY(-6px) scale(0.98) rotateX(-8deg) rotateY(8deg) rotateZ(-4deg); }
+        100% { transform: translateY(0) scale(1) rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+      }
+      @keyframes sd3d-shadow-bounce {
+        0% { transform: scale(0.45); opacity: 0.2; }
+        58% { transform: scale(1.12); opacity: 0.6; }
+        78% { transform: scale(0.85); opacity: 0.35; }
+        100% { transform: scale(1); opacity: 0.5; }
+      }
+      @keyframes sd3d-val-reveal {
+        0%, 55% { opacity: 0.15; transform: scale(0.78); }
+        85% { opacity: 1; transform: scale(1.14); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sd3d-cube, .sd3d-poly, .sd3d-shadow, .sd3d-poly-val { animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <header class="header">
+        <div>
+          <h1 class="title">Sanctuary Dice 3D (Standalone)</h1>
+          <p class="subtitle">Teste independente fora da ficha • CSPRNG sem viés • Soma automática</p>
+        </div>
+        <select id="theme-select" class="theme-select" aria-label="Tema visual">
+          <option value="dark">Asas de Anjo (Dark)</option>
+          <option value="light">Pergaminho Envelhecido</option>
+          <option value="1">Sanctuary Retrô #1</option>
+          <option value="8">Sanctuary Retrô #8</option>
+        </select>
+      </header>
+
+      <section class="body">
+        <form id="roll-form" class="form-row">
+          <input id="formula-input" class="input" type="text" value="1d20+1d6+1d4" placeholder="Ex: 1d20+1d6+1d4 ou 2d8+3" aria-label="Fórmula de dados" />
+          <button type="submit" class="roll-btn">Rolar 3D</button>
+        </form>
+
+        <div class="quick-row">
+          <button type="button" class="die-btn" data-formula="1d4">1d4</button>
+          <button type="button" class="die-btn" data-formula="1d6">1d6</button>
+          <button type="button" class="die-btn" data-formula="1d8">1d8</button>
+          <button type="button" class="die-btn" data-formula="1d10">1d10</button>
+          <button type="button" class="die-btn" data-formula="1d12">1d12</button>
+          <button type="button" class="die-btn" data-formula="1d20">1d20</button>
+          <button type="button" class="die-btn" data-formula="1d100">1d100</button>
+        </div>
+
+        <div class="preset-row">
+          <button type="button" class="die-btn" data-formula="1d20+1d6+1d4">Perícia (1d20+1d6+1d4)</button>
+          <button type="button" class="die-btn" data-formula="1d20+1d8+2">Ataque (1d20+1d8+2)</button>
+          <button type="button" class="die-btn" data-formula="4d6+4">Crítico (4d6+4)</button>
+        </div>
+
+        <div id="tray" class="sd3d-tray" data-testid="standalone-3d-tray"></div>
+
+        <div class="result-bar">
+          <span id="breakdown-text" style="font-size: 13px; color: var(--sd-muted);">Clique em Rolar 3D para testar</span>
+          <span id="total-value" class="result-total">—</span>
+        </div>
+
+        <div id="history" class="history" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <script>
+      const THEMES = {
+        dark: {
+          "--sd-bg": "#0c0a0f",
+          "--sd-surface": "#17131d",
+          "--sd-input": "#100d15",
+          "--sd-border": "#6e5525",
+          "--sd-border-subtle": "rgba(207, 168, 74, 0.28)",
+          "--sd-text": "#f3ead6",
+          "--sd-muted": "#a69880",
+          "--sd-accent": "#cfa84a",
+          "--sd-accent-soft": "rgba(207, 168, 74, 0.14)",
+          "--sd-btn-fg": "#141008",
+        },
+        light: {
+          "--sd-bg": "#efe3c6",
+          "--sd-surface": "#f7edd7",
+          "--sd-input": "#e7d7b3",
+          "--sd-border": "#8c6b3f",
+          "--sd-border-subtle": "rgba(126, 71, 20, 0.28)",
+          "--sd-text": "#261a0c",
+          "--sd-muted": "#6b5335",
+          "--sd-accent": "#7e4714",
+          "--sd-accent-soft": "rgba(126, 71, 20, 0.14)",
+          "--sd-btn-fg": "#fbf1dc",
+        },
+        "1": {
+          "--sd-bg": "#0d0f17",
+          "--sd-surface": "#161a26",
+          "--sd-input": "#0d0f17",
+          "--sd-border": "#3d4663",
+          "--sd-border-subtle": "#3d4663",
+          "--sd-text": "#e6ecff",
+          "--sd-muted": "#8c96b5",
+          "--sd-accent": "#f0b44b",
+          "--sd-accent-soft": "rgba(255, 255, 255, 0.08)",
+          "--sd-btn-fg": "#111111",
+        },
+        "8": {
+          "--sd-bg": "#f4ecd8",
+          "--sd-surface": "#efe3c6",
+          "--sd-input": "#f4ecd8",
+          "--sd-border": "#8c6b3f",
+          "--sd-border-subtle": "#8c6b3f",
+          "--sd-text": "#261a0c",
+          "--sd-muted": "#6b5335",
+          "--sd-accent": "#7e4714",
+          "--sd-accent-soft": "rgba(126, 71, 20, 0.14)",
+          "--sd-btn-fg": "#fbf1dc",
+        },
+      };
+
+      const CUBE_FACE = {
+        1: { x: 0, y: 0 },
+        2: { x: 0, y: -90 },
+        3: { x: -90, y: 0 },
+        4: { x: 90, y: 0 },
+        5: { x: 0, y: 90 },
+        6: { x: 0, y: 180 },
+      };
+
+      function rollDieSecure(sides) {
+        const safeSides = Math.max(2, Math.floor(sides));
+        if (window.crypto && window.crypto.getRandomValues) {
+          const limit = Math.floor(0x100000000 / safeSides) * safeSides;
+          const buf = new Uint32Array(1);
+          while (true) {
+            window.crypto.getRandomValues(buf);
+            if (buf[0] < limit) return (buf[0] % safeSides) + 1;
+          }
+        }
+        return Math.floor(Math.random() * safeSides) + 1;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function parseFormula(raw) {
+        const cleaned = (raw || "").trim() || "1d20";
+        const terms = [];
+        let modifier = 0;
+        const regex = /([+-]?)\s*(\d*)\s*d\s*(\d+)|([+-]?)\s*(\d+)(?!\s*d)/gi;
+        for (const m of cleaned.matchAll(regex)) {
+          if (m[3]) {
+            const rawCount = m[2] ? parseInt(m[2], 10) : 1;
+            terms.push({
+              sign: m[1] === "-" ? -1 : 1,
+              count: Math.min(20, Math.max(1, rawCount)),
+              sides: Math.min(1000, Math.max(2, parseInt(m[3], 10))),
+            });
+          } else if (m[5]) {
+            modifier += (m[4] === "-" ? -1 : 1) * parseInt(m[5], 10);
+          }
+        }
+        if (terms.length === 0) terms.push({ sign: 1, count: 1, sides: 20 });
+        return { terms, modifier, label: cleaned };
+      }
+
+      function polyPath(sides) {
+        if (sides === 4) return "M36 6 L66 58 L6 58 Z";
+        if (sides === 8) return "M36 4 L64 36 L36 68 L8 36 Z";
+        if (sides === 10 || sides === 100) return "M36 4 L63 26 L54 54 L36 68 L18 54 L9 26 Z";
+        if (sides === 12) return "M36 4 L56 12 L66 32 L58 55 L36 67 L14 55 L6 32 L16 12 Z";
+        return "M36 4 L63 19 L63 51 L36 66 L9 51 L9 19 Z";
+      }
+
+      const trayEl = document.getElementById("tray");
+      const totalEl = document.getElementById("total-value");
+      const breakdownEl = document.getElementById("breakdown-text");
+      const historyEl = document.getElementById("history");
+      const formulaInput = document.getElementById("formula-input");
+      const historyList = [];
+
+      function executeRoll(formula) {
+        const parsed = parseFormula(formula);
+        const dice = [];
+        let total = parsed.modifier;
+        const parts = [];
+
+        for (const t of parsed.terms) {
+          const rolled = [];
+          for (let i = 0; i < t.count; i++) {
+            const v = rollDieSecure(t.sides);
+            rolled.push(v);
+            total += v * t.sign;
+            dice.push({ sides: t.sides, value: v, sign: t.sign });
+          }
+          parts.push(`${t.sign < 0 ? "-" : ""}${t.count}d${t.sides}: [${rolled.join(", ")}]`);
+        }
+
+        if (parsed.modifier !== 0) {
+          parts.push(parsed.modifier > 0 ? `+ ${parsed.modifier}` : `- ${Math.abs(parsed.modifier)}`);
+        }
+
+        trayEl.innerHTML = dice
+          .map((d, idx) => {
+            const delay = idx * 55;
+            const crit = d.sides === 20 && d.value === 20 ? "is-crit" : d.sides === 20 && d.value === 1 ? "is-fumble" : "";
+            if (d.sides === 6) {
+              const rot = CUBE_FACE[d.value] || CUBE_FACE[1];
+              return `
+                <div class="sd3d-die-wrap ${crit}">
+                  <div class="sd3d-stage">
+                    <div class="sd3d-shadow" style="--sd-delay:${delay}ms"></div>
+                    <div class="sd3d-cube" style="--rx:${rot.x}deg;--ry:${rot.y}deg;--sd-delay:${delay}ms">
+                      <div class="sd3d-cube-face f1">1</div>
+                      <div class="sd3d-cube-face f2">2</div>
+                      <div class="sd3d-cube-face f3">3</div>
+                      <div class="sd3d-cube-face f4">4</div>
+                      <div class="sd3d-cube-face f5">5</div>
+                      <div class="sd3d-cube-face f6">6</div>
+                    </div>
+                  </div>
+                  <span class="sd3d-die-tag">${d.sign < 0 ? "-" : ""}d6 = ${d.value}</span>
+                </div>
+              `;
+            }
+            return `
+              <div class="sd3d-die-wrap ${crit}">
+                <div class="sd3d-stage">
+                  <div class="sd3d-shadow" style="--sd-delay:${delay}ms"></div>
+                  <div class="sd3d-poly" style="--sd-delay:${delay}ms">
+                    <svg viewBox="0 0 72 72" class="sd3d-poly-back" aria-hidden="true">
+                      <path d="${polyPath(d.sides)}" fill="var(--sd-surface)" stroke="var(--sd-accent)" stroke-width="2" stroke-linejoin="round" />
+                    </svg>
+                    <div class="sd3d-poly-front">
+                      <svg viewBox="0 0 72 72" style="position:absolute;inset:0;width:100%;height:100%;" aria-hidden="true">
+                        <path d="${polyPath(d.sides)}" fill="var(--sd-surface)" stroke="var(--sd-accent)" stroke-width="2.4" stroke-linejoin="round" />
+                      </svg>
+                      <span class="sd3d-poly-val">${d.value}</span>
+                    </div>
+                  </div>
+                </div>
+                <span class="sd3d-die-tag">${d.sign < 0 ? "-" : ""}d${d.sides} = ${d.value}</span>
+              </div>
+            `;
+          })
+          .join("");
+
+        breakdownEl.textContent = `${parsed.label} → ${parts.join(" ")}`;
+        totalEl.textContent = String(total);
+
+        historyList.unshift({ label: parsed.label, detail: parts.join(" "), total });
+        if (historyList.length > 20) historyList.pop();
+        historyEl.innerHTML = historyList
+          .map(
+            (h) => `
+              <div class="hist-item">
+                <span><strong>${escapeHtml(h.label)}</strong> • ${escapeHtml(h.detail)}</span>
+                <strong style="color: var(--sd-accent); font-size: 14px;">${h.total}</strong>
+              </div>
+            `,
+          )
+          .join("");
+      }
+
+      document.getElementById("roll-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        executeRoll(formulaInput.value);
+      });
+
+      for (const btn of document.querySelectorAll(".die-btn[data-formula]")) {
+        btn.addEventListener("click", () => {
+          const f = btn.getAttribute("data-formula");
+          formulaInput.value = f;
+          executeRoll(f);
+        });
+      }
+
+      document.getElementById("theme-select").addEventListener("change", (e) => {
+        const vars = THEMES[e.target.value] || THEMES.dark;
+        for (const [k, v] of Object.entries(vars)) {
+          document.documentElement.style.setProperty(k, v);
+        }
+      });
+
+      executeRoll("1d20+1d6+1d4");
+    </script>
+  </body>
+</html>
