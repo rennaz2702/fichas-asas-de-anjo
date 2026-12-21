@@ -23,6 +23,7 @@ create table if not exists public.profiles (
 create or replace function public.prevent_nickname_change()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   if old.nickname is distinct from new.nickname then
@@ -85,6 +86,7 @@ create index if not exists idx_characters_owner on public.characters(owner_id);
 create or replace function public.set_character_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at := now();
@@ -229,6 +231,7 @@ create trigger trg_characters_before_delete
 create or replace function public.guard_session_invite_update()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   if new.session_id is distinct from old.session_id
@@ -601,6 +604,11 @@ to authenticated;
 -- ============================================================================
 -- REALTIME (Sincronização ao vivo)
 -- ============================================================================
+revoke all on function public.enforce_session_invite_limits() from public, anon, authenticated;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+revoke all on function public.reset_invites_on_character_delete() from public, anon, authenticated;
+revoke all on function public.sync_invite_character_name() from public, anon, authenticated;
+
 alter publication supabase_realtime add table public.characters;
 alter publication supabase_realtime add table public.session_invites;
 alter publication supabase_realtime add table public.session_rolls;
