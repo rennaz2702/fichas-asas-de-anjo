@@ -521,6 +521,77 @@ export function createLocalDataService(): DataService {
       return invite;
     },
 
+    async linkOwnCharacterToSession(
+      session: SessionRecord,
+      user: UserProfile,
+      character: CharacterSheet,
+    ): Promise<SessionInvite> {
+      const db = loadDb();
+      const target = db.sessions.find((s) => s.id === session.id);
+      if (!target) {
+        throw new Error("Sessão não encontrada.");
+      }
+      if (target.gmId !== user.id) {
+        throw new Error("Apenas o Mestre da sessão pode vincular fichas próprias aqui.");
+      }
+      if (character.ownerId !== user.id) {
+        throw new Error("Selecione uma ficha de sua própria autoria.");
+      }
+      const norm = normalizeNickname(user.nickname);
+      const alreadyLinked = db.invites.some(
+        (i) =>
+          i.sessionId === target.id && i.status === "accepted" && i.characterId === character.id,
+      );
+      if (alreadyLinked) {
+        throw new Error("Esta ficha já está vinculada a esta missão.");
+      }
+      const acceptedCount = db.invites.filter(
+        (i) =>
+          i.sessionId === target.id &&
+          i.status === "accepted" &&
+          (i.inviteeId === user.id ||
+            (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm)),
+      ).length;
+      if (acceptedCount >= MAX_SHEETS_PER_SESSION) {
+        throw new Error(
+          `Limite de ${MAX_SHEETS_PER_SESSION} fichas por conta nesta missão atingido.`,
+        );
+      }
+      const pendingInvite = db.invites.find(
+        (i) =>
+          i.sessionId === target.id &&
+          i.status === "pending" &&
+          (i.inviteeId === user.id ||
+            (!i.inviteeId && normalizeNickname(i.inviteeNickname) === norm)),
+      );
+      if (pendingInvite) {
+        pendingInvite.inviteeId = user.id;
+        pendingInvite.inviteeNickname = user.nickname;
+        pendingInvite.status = "accepted";
+        pendingInvite.characterId = character.id;
+        pendingInvite.characterName = character.name;
+        saveDb(db);
+        return pendingInvite;
+      }
+      const invite: SessionInvite = {
+        id: makeUuid(),
+        sessionId: target.id,
+        sessionTitle: target.title,
+        sessionDescription: target.description,
+        gmId: target.gmId,
+        gmNickname: target.gmNickname,
+        inviteeNickname: user.nickname,
+        inviteeId: user.id,
+        characterId: character.id,
+        characterName: character.name,
+        status: "accepted",
+        createdAt: new Date().toISOString(),
+      };
+      db.invites.push(invite);
+      saveDb(db);
+      return invite;
+    },
+
     async listSessionLinkedMembers(sessionId: string): Promise<SessionLinkedMember[]> {
       const db = loadDb();
       const acceptedInvites = db.invites.filter(

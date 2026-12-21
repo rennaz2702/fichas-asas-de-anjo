@@ -99,7 +99,7 @@ describe("localService multi-sheet mission linking & GM self-linking", () => {
     await svc.saveCharacter(gmSheet1);
     await svc.saveCharacter(gmSheet2);
 
-    await svc.joinSessionByCode?.(session.joinCode ?? "", gm, gmSheet1);
+    await svc.linkOwnCharacterToSession?.({ ...session, joinCode: undefined }, gm, gmSheet1);
     const inv = await svc.sendSessionInvite(session, gm.nickname);
     await svc.respondToInvite(inv.id, gm, "accepted", gmSheet2);
 
@@ -108,5 +108,9 @@ describe("localService multi-sheet mission linking & GM self-linking", () => {
       "NPC Aliado do Mestre",
       "Escudeiro do Mestre",
     ]);
+
+    await expect(
+      svc.linkOwnCharacterToSession?.({ ...session, joinCode: undefined }, gm, gmSheet1),
+    ).rejects.toThrow(/já está vinculada/i);
   });
 });

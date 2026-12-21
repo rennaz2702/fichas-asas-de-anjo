@@ -135,6 +135,11 @@ export interface DataService {
     user: UserProfile,
     character: CharacterSheet,
   ): Promise<SessionInvite>;
+  linkOwnCharacterToSession?(
+    session: SessionRecord,
+    user: UserProfile,
+    character: CharacterSheet,
+  ): Promise<SessionInvite>;
 
   listSessionLinkedMembers(sessionId: string): Promise<SessionLinkedMember[]>;
   listSessionRolls?(sessionId: string): Promise<RollRecord[]>;

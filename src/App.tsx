@@ -728,6 +728,7 @@ export default function App() {
                   onOpenCloudConfig={() => setCloudModalOpen(true)}
                   myCharacters={characters}
                   onActiveSessionChange={setSelectedGmSessionId}
+                  onSessionLinksChanged={() => void refreshUserData()}
                 />
               )}
 
