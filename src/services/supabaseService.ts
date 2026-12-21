@@ -496,6 +496,79 @@ export function createSupabaseDataService(config: CloudConfig): DataService {
       return mapInviteRow(data as Record<string, unknown>);
     },
 
+    async linkOwnCharacterToSession(
+      session: SessionRecord,
+      user: UserProfile,
+      character: CharacterSheet,
+    ): Promise<SessionInvite> {
+      const cleanNick = user.nickname.trim();
+      const { data: existingRows, error: listErr } = await supabase
+        .from("session_invites")
+        .select("id, status, character_id")
+        .eq("session_id", session.id)
+        .eq("invitee_nickname_lower", cleanNick.toLowerCase())
+        .in("status", ["pending", "accepted"]);
+
+      if (listErr) throw new Error(listErr.message);
+      const rows = existingRows ?? [];
+
+      if (rows.some((r) => r.status === "accepted" && r.character_id === character.id)) {
+        throw new Error("Esta ficha já está vinculada a esta missão.");
+      }
+      if (rows.filter((r) => r.status === "accepted").length >= MAX_SHEETS_PER_SESSION) {
+        throw new Error(
+          `Limite de ${MAX_SHEETS_PER_SESSION} fichas por conta nesta missão atingido.`,
+        );
+      }
+
+      let inviteId = rows.find((r) => r.status === "pending")?.id as string | undefined;
+
+      if (!inviteId) {
+        const { data: inserted, error: insErr } = await supabase
+          .from("session_invites")
+          .insert({
+            session_id: session.id,
+            session_title: session.title,
+            session_description: session.description,
+            gm_id: session.gmId,
+            gm_nickname: session.gmNickname,
+            invitee_nickname: cleanNick,
+            invitee_id: user.id,
+            status: "pending",
+          })
+          .select("id")
+          .single();
+
+        if (insErr || !inserted) {
+          const msg = insErr?.message ?? "Erro ao preparar vínculo do Mestre.";
+          if (msg.includes("chk_invite_not_self")) {
+            throw new Error(
+              "Atualize o supabase/schema.sql no SQL Editor do Supabase para liberar o vínculo de fichas do Mestre.",
+            );
+          }
+          throw new Error(msg);
+        }
+        inviteId = String(inserted.id);
+      }
+
+      const { data: accepted, error: updErr } = await supabase
+        .from("session_invites")
+        .update({
+          invitee_id: user.id,
+          status: "accepted",
+          character_id: character.id,
+          character_name: character.name,
+        })
+        .eq("id", inviteId)
+        .select("*")
+        .single();
+
+      if (updErr || !accepted) {
+        throw new Error(updErr?.message || "Erro ao vincular ficha do Mestre à sessão.");
+      }
+      return mapInviteRow(accepted as Record<string, unknown>);
+    },
+
     subscribeRealtime(onChange: () => void): () => void {
       let timer: number | null = null;
       const debounced = () => {

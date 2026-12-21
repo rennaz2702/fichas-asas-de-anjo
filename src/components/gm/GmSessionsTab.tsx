@@ -47,12 +47,14 @@ interface GmSessionsTabProps {
   onOpenCloudConfig: () => void;
   myCharacters?: CharacterSheet[];
   onActiveSessionChange?: (sessionId: string | null) => void;
+  onSessionLinksChanged?: () => void;
 }
 
 export function GmSessionsTab({
   onOpenCloudConfig,
   myCharacters = [],
   onActiveSessionChange,
+  onSessionLinksChanged,
 }: GmSessionsTabProps) {
   const { user, service } = useAuth();
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
@@ -308,6 +310,7 @@ export function GmSessionsTab({
         try {
           await service.cancelSessionInvite(inv.id, user.id);
           await loadSelectedSessionDetails();
+          onSessionLinksChanged?.();
         } catch (err) {
           setGmError(err instanceof Error ? err.message : "Erro ao remover convite.");
         }
@@ -317,7 +320,13 @@ export function GmSessionsTab({
 
   const handleLinkOwnCharacter = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSession || !service.joinSessionByCode || linkingSelf) return;
+    if (
+      !selectedSession ||
+      (!service.linkOwnCharacterToSession && !service.joinSessionByCode) ||
+      linkingSelf
+    ) {
+      return;
+    }
     const linkedIds = new Set(
       invites
         .filter((i) => i.status === "accepted" && i.characterId)
@@ -330,13 +339,18 @@ export function GmSessionsTab({
     setInviteMsg(null);
     setLinkingSelf(true);
     try {
-      await service.joinSessionByCode(selectedSession.joinCode ?? "", user, chosen);
+      if (service.linkOwnCharacterToSession) {
+        await service.linkOwnCharacterToSession(selectedSession, user, chosen);
+      } else if (service.joinSessionByCode) {
+        await service.joinSessionByCode(selectedSession.joinCode ?? "", user, chosen);
+      }
       setInviteMsg({
         type: "ok",
         text: `Sua ficha "${chosen.name}" foi vinculada à sessão!`,
       });
       setSelfCharId("");
       await loadSelectedSessionDetails();
+      onSessionLinksChanged?.();
     } catch (err) {
       setInviteMsg({
         type: "err",
@@ -653,8 +667,7 @@ export function GmSessionsTab({
                     </p>
                   )}
 
-                  {service.joinSessionByCode &&
-                    myCharacters.length > 0 &&
+                  {(service.linkOwnCharacterToSession || service.joinSessionByCode) &&
                     (() => {
                       const gmLinkedCount = invites.filter(
                         (i) =>
@@ -717,9 +730,11 @@ export function GmSessionsTab({
                               className="text-xs font-semibold"
                               style={{ color: "var(--text-muted)" }}
                             >
-                              {atLimit
-                                ? `Limite de ${MAX_SHEETS_PER_SESSION} fichas atingido`
-                                : "Todas as suas fichas já estão vinculadas"}
+                              {myCharacters.length === 0
+                                ? "Nenhuma ficha criada na sua conta ainda."
+                                : atLimit
+                                  ? `Limite de ${MAX_SHEETS_PER_SESSION} fichas atingido`
+                                  : "Todas as suas fichas já estão vinculadas"}
                             </span>
                           )}
                         </form>
