@@ -25,7 +25,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ADVENTURER_RANKS,
   ATTRIBUTE_LIST,
@@ -92,6 +92,7 @@ import { MOTION_EASE } from "../ui/MotionPrimitives";
 import { BardTechniqueModal } from "./BardTechniqueModal";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
 import { DiceRollModal } from "./DiceRollModal";
+import { ElementalBannerArt } from "./ElementalBannerArt";
 import { FeiticeiroClassPanel, NecromancerSoulsPanel } from "./FeiticeiroClassPanel";
 import { ItemIcon } from "./ItemIcon";
 
@@ -482,22 +483,7 @@ export function CharacterSheetView({
           borderTop: `3px solid ${elementDisplay ? elementDisplay.color : "var(--accent)"}`,
         }}
       >
-        {elementDisplay && (
-          <div
-            className="element-banner-layer no-print"
-            aria-hidden="true"
-            style={
-              elementDisplay.elementId === null && /^#[0-9a-fA-F]{6}$/.test(elementDisplay.color)
-                ? ({
-                    "--elem-rgb": `${Number.parseInt(elementDisplay.color.slice(1, 3), 16)}, ${Number.parseInt(elementDisplay.color.slice(3, 5), 16)}, ${Number.parseInt(elementDisplay.color.slice(5, 7), 16)}`,
-                    "--elem-rgb-2": `${Number.parseInt(elementDisplay.color.slice(1, 3), 16)}, ${Number.parseInt(elementDisplay.color.slice(3, 5), 16)}, ${Number.parseInt(elementDisplay.color.slice(5, 7), 16)}`,
-                  } as CSSProperties)
-                : undefined
-            }
-          >
-            <div className="element-banner-sheen" />
-          </div>
-        )}
+        {elementDisplay && <ElementalBannerArt elementDisplay={elementDisplay} />}
         <div className="relative z-10">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="space-y-1">

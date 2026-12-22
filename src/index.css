@@ -358,17 +358,38 @@ body::before {
   --elem-rgb-2: 168, 85, 247;
 }
 
+[data-theme="light"] [data-element="agua"] .element-banner-layer {
+  --elem-svg-color: #1d4ed8;
+}
+[data-theme="light"] [data-element="fogo"] .element-banner-layer {
+  --elem-svg-color: #b91c1c;
+}
 [data-theme="light"] [data-element="gelo"] .element-banner-layer {
   --elem-rgb: 2, 132, 199;
   --elem-rgb-2: 14, 116, 144;
+  --elem-svg-color: #0369a1;
 }
 [data-theme="light"] [data-element="metal"] .element-banner-layer {
   --elem-rgb: 71, 85, 105;
   --elem-rgb-2: 100, 116, 139;
+  --elem-svg-color: #475569;
+}
+[data-theme="light"] [data-element="natureza"] .element-banner-layer {
+  --elem-svg-color: #15803d;
+}
+[data-theme="light"] [data-element="raio"] .element-banner-layer {
+  --elem-svg-color: #6d28d9;
 }
 [data-theme="light"] [data-element="vento"] .element-banner-layer {
   --elem-rgb: 180, 120, 8;
   --elem-rgb-2: 202, 138, 4;
+  --elem-svg-color: #92400e;
+}
+[data-theme="light"] [data-element="indizivel"] .element-banner-layer {
+  --elem-svg-color: #881337;
+}
+[data-theme="light"] [data-element="ruptura"] .element-banner-layer {
+  --elem-svg-color: #9a3412;
 }
 
 .element-banner-layer::before {
@@ -382,20 +403,7 @@ body::before {
   animation: elemDrift 14s ease-in-out infinite alternate;
 }
 
-[data-theme="light"] [data-theme="light"] [data-element="gelo"] .element-banner-layer {
-  --elem-rgb: 2, 132, 199;
-  --elem-rgb-2: 14, 116, 144;
-}
-[data-theme="light"] [data-element="metal"] .element-banner-layer {
-  --elem-rgb: 71, 85, 105;
-  --elem-rgb-2: 100, 116, 139;
-}
-[data-theme="light"] [data-element="vento"] .element-banner-layer {
-  --elem-rgb: 180, 120, 8;
-  --elem-rgb-2: 202, 138, 4;
-}
-
-.element-banner-layer::before {
+[data-theme="light"] .element-banner-layer::before {
   background:
     radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.13), transparent 70%),
     radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.11), transparent 72%);
@@ -440,11 +448,126 @@ body::before {
   }
 }
 
+.elem-banner-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.78;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.96) 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.96) 100%);
+}
+
+[data-theme="light"] .elem-banner-svg {
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+
+.elem-banner-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  opacity: 0.34;
+}
+
+[data-theme="light"] .elem-banner-corner {
+  opacity: 0.28;
+  mix-blend-mode: multiply;
+}
+
+.elem-banner-crest {
+  position: absolute;
+  right: 18px;
+  bottom: 10px;
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  opacity: 0.08;
+  pointer-events: none;
+  filter: saturate(0.85);
+}
+
+[data-theme="light"] .elem-banner-crest {
+  opacity: 0.1;
+}
+
+.elem-slow-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: elemSlowSpin 38s linear infinite;
+}
+
+.elem-slow-spin-reverse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: elemSlowSpin 28s linear infinite reverse;
+}
+
+.elem-rise {
+  animation: elemRise 7s ease-in-out infinite alternate;
+}
+
+.elem-pulse {
+  animation: elemPulse 5s ease-in-out infinite alternate;
+}
+
+.elem-sway {
+  animation: elemSway 11s ease-in-out infinite alternate;
+}
+
+@keyframes elemSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes elemRise {
+  0% {
+    transform: translate3d(0, 6px, 0);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(0, -4px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes elemPulse {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes elemSway {
+  0% {
+    transform: translate3d(-8px, 0, 0);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(8px, -2px, 0);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer,
   .element-banner-layer::before,
-  .element-banner-sheen {
+  .element-banner-sheen,
+  .elem-slow-spin,
+  .elem-slow-spin-reverse,
+  .elem-rise,
+  .elem-pulse,
+  .elem-sway {
     animation: none !important;
+    will-change: auto !important;
   }
 }
 
