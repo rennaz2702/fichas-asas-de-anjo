@@ -76,6 +76,11 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.getByTestId("sheet-identity-banner").locator(".element-banner-layer"),
     ).toBeVisible();
+    await expect(page.getByTestId("elemental-banner-svg")).toBeVisible();
+    await expect(page.getByTestId("elemental-banner-svg")).toHaveAttribute(
+      "data-element-visual",
+      "ruptura",
+    );
     await expect(page.getByLabel("MN Atual")).toHaveValue("1");
     await expect(page.getByTestId("mn-max-display")).toHaveText(/^1\*?$/);
     await page.getByTestId("bard-technique-btn").click();
