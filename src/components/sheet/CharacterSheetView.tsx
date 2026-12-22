@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUpCircle,
@@ -24,7 +25,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import {
   ADVENTURER_RANKS,
   ATTRIBUTE_LIST,
@@ -87,6 +88,7 @@ import {
   type SpellDiceAction,
 } from "../../utils/diceRoller";
 import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
+import { MOTION_EASE } from "../ui/MotionPrimitives";
 import { BardTechniqueModal } from "./BardTechniqueModal";
 import { CatalogPickerModal, type PickerKind } from "./CatalogPickerModal";
 import { DiceRollModal } from "./DiceRollModal";
@@ -216,6 +218,42 @@ export function CharacterSheetView({
   const [rollHistory, setRollHistory] = useState<DiceRollResult[]>([]);
   const [rollModalOpen, setRollModalOpen] = useState(false);
   const [bardModalOpen, setBardModalOpen] = useState(false);
+  const [insufficientManaAlert, setInsufficientManaAlert] = useState<{
+    spellName: string;
+    required: number;
+    current: number;
+  } | null>(null);
+  const insufficientManaBtnRef = useRef<HTMLButtonElement | null>(null);
+  const insufficientManaReturnFocusRef = useRef<HTMLElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!insufficientManaAlert) {
+      if (insufficientManaReturnFocusRef.current) {
+        insufficientManaReturnFocusRef.current.focus();
+        insufficientManaReturnFocusRef.current = null;
+      }
+      return;
+    }
+    insufficientManaReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => {
+      insufficientManaBtnRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setInsufficientManaAlert(null);
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        insufficientManaBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [insufficientManaAlert]);
   const defaultCritThreshold = getDefaultCritThreshold(sheet.level);
 
   const pushRoll = (res: DiceRollResult) => {
@@ -436,685 +474,787 @@ export function CharacterSheetView({
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-12">
       {/* Top Character Identity Banner */}
-      <section className="rpg-card p-5" style={{ borderTop: "3px solid var(--accent)" }}>
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              {editMode ? (
-                <input
-                  value={sheet.name}
-                  onChange={(e) => updateSheet({ name: e.target.value })}
-                  className="rpg-input font-display text-xl font-bold"
-                />
-              ) : (
-                <h1 className="font-display text-2xl font-bold">{sheet.name}</h1>
-              )}
-              <span
-                className="font-gothic rounded px-2.5 py-0.5 text-xs font-bold"
-                style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
-              >
-                Nível {sheet.level} • {arch.name}
-              </span>
-              {elementDisplay && (
-                <span
-                  title={elementDisplay.tooltip}
-                  className="font-gothic inline-flex items-center gap-1.5 rounded border px-2.5 py-0.5 text-xs font-bold"
-                  style={{
-                    borderColor: elementDisplay.color,
-                    color: "var(--text-primary)",
-                    backgroundColor: "var(--bg-surface)",
-                  }}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: elementDisplay.color }}
-                    aria-hidden="true"
+      <section
+        className="rpg-card relative overflow-hidden p-5"
+        data-testid="sheet-identity-banner"
+        data-element={elementDisplay?.elementId ?? undefined}
+        style={{
+          borderTop: `3px solid ${elementDisplay ? elementDisplay.color : "var(--accent)"}`,
+        }}
+      >
+        {elementDisplay && (
+          <div
+            className="element-banner-layer no-print"
+            aria-hidden="true"
+            style={
+              elementDisplay.elementId === null && /^#[0-9a-fA-F]{6}$/.test(elementDisplay.color)
+                ? ({
+                    "--elem-rgb": `${Number.parseInt(elementDisplay.color.slice(1, 3), 16)}, ${Number.parseInt(elementDisplay.color.slice(3, 5), 16)}, ${Number.parseInt(elementDisplay.color.slice(5, 7), 16)}`,
+                    "--elem-rgb-2": `${Number.parseInt(elementDisplay.color.slice(1, 3), 16)}, ${Number.parseInt(elementDisplay.color.slice(3, 5), 16)}, ${Number.parseInt(elementDisplay.color.slice(5, 7), 16)}`,
+                  } as CSSProperties)
+                : undefined
+            }
+          >
+            <div className="element-banner-sheen" />
+          </div>
+        )}
+        <div className="relative z-10">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {editMode ? (
+                  <input
+                    value={sheet.name}
+                    onChange={(e) => updateSheet({ name: e.target.value })}
+                    className="rpg-input font-display text-xl font-bold"
                   />
-                  {elementDisplay.label === "Eco Inerte (Ruptura Absoluta)"
-                    ? elementDisplay.label
-                    : `Elemento: ${elementDisplay.label}`}
-                </span>
-              )}
-              {allCharacters.length > 1 && (
-                <select
-                  value={sheet.id}
-                  onChange={(e) => {
-                    const target = allCharacters.find((c) => c.id === e.target.value);
-                    if (target) onSwitchCharacter(target);
-                  }}
-                  aria-label="Trocar de ficha"
-                  className="no-print rpg-input !py-0.5 text-xs"
-                >
-                  {allCharacters.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      Trocar: {c.name} (Nv. {c.level})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <span
-                className="no-print inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: saving ? "var(--accent-soft)" : "var(--success-soft)",
-                  color: saving ? "var(--accent)" : "var(--success)",
-                }}
-              >
-                {saving
-                  ? "Salvando..."
-                  : saveMode === "supabase"
-                    ? "Salvo na nuvem"
-                    : "Salvo localmente"}
-              </span>
-              {invStats.isOverloaded && (
+                ) : (
+                  <h1 className="font-display text-2xl font-bold">{sheet.name}</h1>
+                )}
                 <span
-                  className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold"
-                  style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
+                  className="font-gothic rounded px-2.5 py-0.5 text-xs font-bold"
+                  style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
                 >
-                  <AlertTriangle size={12} /> Sobrecarga (-50% Desl., -1d DES)
+                  Nível {sheet.level} • {arch.name}
                 </span>
-              )}
-            </div>
-
-            {editMode ? (
-              <div
-                className={
-                  sheet.level >= 50 || innateElement !== null
-                    ? "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
-                    : "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5"
-                }
-              >
-                <div>
-                  <label
-                    className="block text-[10px] uppercase"
-                    style={{ color: "var(--text-muted)" }}
+                {elementDisplay && (
+                  <span
+                    title={elementDisplay.tooltip}
+                    className="font-gothic inline-flex items-center gap-1.5 rounded border px-2.5 py-0.5 text-xs font-bold"
+                    style={{
+                      borderColor: elementDisplay.color,
+                      color: "var(--text-primary)",
+                      backgroundColor: "var(--bg-surface)",
+                    }}
                   >
-                    Nível (1–100)
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <NumericInput
-                      value={sheet.level}
-                      min={1}
-                      max={100}
-                      commitOnChange={false}
-                      onCommit={handleChangeLevel}
-                      className="rpg-input w-full !py-1 text-xs font-bold"
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: elementDisplay.color }}
+                      aria-hidden="true"
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleChangeLevel(sheet.level + 5)}
-                      disabled={sheet.level >= 100}
-                      title="Subir +5 níveis (ganho de HP/MN automático)"
-                      className="rpg-btn-secondary flex shrink-0 items-center gap-0.5 !px-1.5 !py-1 text-[10px]"
-                    >
-                      <ArrowUpCircle size={12} /> +5
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label
-                    className="block text-[10px] uppercase"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    Raça
-                  </label>
+                    {elementDisplay.label === "Eco Inerte (Ruptura Absoluta)"
+                      ? elementDisplay.label
+                      : `Elemento: ${elementDisplay.label}`}
+                  </span>
+                )}
+                {allCharacters.length > 1 && (
                   <select
-                    value={sheet.raceId}
-                    onChange={(e) => handleChangeRace(e.target.value)}
-                    className="rpg-input w-full !py-1 text-xs"
+                    value={sheet.id}
+                    onChange={(e) => {
+                      const target = allCharacters.find((c) => c.id === e.target.value);
+                      if (target) onSwitchCharacter(target);
+                    }}
+                    aria-label="Trocar de ficha"
+                    className="no-print rpg-input !py-0.5 text-xs"
                   >
-                    {RACES.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label
-                    className="block text-[10px] uppercase"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    Matriz
-                  </label>
-                  <select
-                    value={sheet.matrixId}
-                    onChange={(e) => updateSheet({ matrixId: e.target.value })}
-                    className="rpg-input w-full !py-1 text-xs"
-                  >
-                    {MATRICES.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label
-                    className="block text-[10px] uppercase"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    Classe
-                  </label>
-                  <select
-                    value={sheet.classId}
-                    onChange={(e) => handleChangeClass(e.target.value)}
-                    className="rpg-input w-full !py-1 text-xs"
-                  >
-                    {CLASSES.map((c) => (
+                    {allCharacters.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        Trocar: {c.name} (Nv. {c.level})
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label
-                    className="block text-[10px] uppercase"
-                    style={{ color: "var(--text-muted)" }}
+                )}
+                <span
+                  className="no-print inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                  style={{
+                    backgroundColor: saving ? "var(--accent-soft)" : "var(--success-soft)",
+                    color: saving ? "var(--accent)" : "var(--success)",
+                  }}
+                >
+                  {saving
+                    ? "Salvando..."
+                    : saveMode === "supabase"
+                      ? "Salvo na nuvem"
+                      : "Salvo localmente"}
+                </span>
+                {invStats.isOverloaded && (
+                  <span
+                    className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold"
+                    style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
                   >
-                    Subclasse
-                  </label>
-                  <select
-                    value={sheet.subclassId}
-                    onChange={(e) => handleChangeSubclass(e.target.value)}
-                    className="rpg-input w-full !py-1 text-xs"
-                  >
-                    {cls.subclasses.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {(sheet.level >= 50 || innateElement !== null) && (
+                    <AlertTriangle size={12} /> Sobrecarga (-50% Desl., -1d DES)
+                  </span>
+                )}
+              </div>
+
+              {editMode ? (
+                <div
+                  className={
+                    sheet.level >= 50 || innateElement !== null
+                      ? "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
+                      : "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5"
+                  }
+                >
                   <div>
                     <label
-                      htmlFor="sheet-element-select"
                       className="block text-[10px] uppercase"
                       style={{ color: "var(--text-muted)" }}
                     >
-                      {sheet.level >= 50 ? "Elemento (Nível 50+)" : "Elemento (Inato da Raça)"}
+                      Nível (1–100)
                     </label>
-                    {sheet.raceId === "dragoriano" && sheet.level < 50 ? (
-                      <input
-                        id="sheet-element-select"
-                        aria-label="Elemento"
-                        type="text"
-                        readOnly
-                        value={innateElement?.label ?? "Água"}
-                        title="Definido pela cor das asas do Dragoriano (sem vantagem/desvantagem c/ Septarquia)"
-                        className="rpg-input w-full !py-1 text-xs opacity-90"
+                    <div className="flex items-center gap-1">
+                      <NumericInput
+                        value={sheet.level}
+                        min={1}
+                        max={100}
+                        commitOnChange={false}
+                        onCommit={handleChangeLevel}
+                        className="rpg-input w-full !py-1 text-xs font-bold"
                       />
-                    ) : (
-                      <select
-                        id="sheet-element-select"
-                        aria-label="Elemento"
-                        disabled={sheet.level < 50 && innateElement !== null}
-                        value={sheet.element ?? innateElement?.elementId ?? ""}
-                        onChange={(e) => {
-                          const nextElement = (e.target.value || null) as ElementId | null;
-                          if (
-                            sheet.element === "ruptura" &&
-                            nextElement !== "ruptura" &&
-                            sheet.mnMaxOverride === 1
-                          ) {
-                            updateSheet({
-                              element: nextElement,
-                              mnMaxOverride: null,
-                              mnMax: autoMax.mnMax,
-                              mnCurrent: autoMax.mnMax,
-                            });
-                          } else {
-                            updateSheet({ element: nextElement });
-                          }
-                        }}
-                        className="rpg-input w-full !py-1 text-xs disabled:opacity-90"
+                      <button
+                        type="button"
+                        onClick={() => handleChangeLevel(sheet.level + 5)}
+                        disabled={sheet.level >= 100}
+                        title="Subir +5 níveis (ganho de HP/MN automático)"
+                        className="rpg-btn-secondary flex shrink-0 items-center gap-0.5 !px-1.5 !py-1 text-[10px]"
                       >
-                        {!innateElement && <option value="">Não desperto</option>}
-                        {sheet.raceId === "dragoriano" && innateElement?.isMetallicOrNeutral && (
-                          <option value="">{innateElement.label} (Cor da Asa)</option>
-                        )}
-                        <optgroup label="Septarquia Elemental">
-                          <option value="agua">Água</option>
-                          <option value="fogo">Fogo</option>
-                          <option value="gelo">Gelo</option>
-                          <option value="metal">Metal</option>
-                          <option value="natureza">Natureza</option>
-                          <option value="raio">Raio</option>
-                          <option value="vento">Vento</option>
-                        </optgroup>
-                        <optgroup label="Proibido / Condição">
-                          <option value="indizivel">Indizível</option>
-                          <option value="ruptura">Eco Inerte (Ruptura Absoluta)</option>
-                        </optgroup>
-                      </select>
-                    )}
+                        <ArrowUpCircle size={12} /> +5
+                      </button>
+                    </div>
                   </div>
+                  <div>
+                    <label
+                      className="block text-[10px] uppercase"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Raça
+                    </label>
+                    <select
+                      value={sheet.raceId}
+                      onChange={(e) => handleChangeRace(e.target.value)}
+                      className="rpg-input w-full !py-1 text-xs"
+                    >
+                      {RACES.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      className="block text-[10px] uppercase"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Matriz
+                    </label>
+                    <select
+                      value={sheet.matrixId}
+                      onChange={(e) => updateSheet({ matrixId: e.target.value })}
+                      className="rpg-input w-full !py-1 text-xs"
+                    >
+                      {MATRICES.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      className="block text-[10px] uppercase"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Classe
+                    </label>
+                    <select
+                      value={sheet.classId}
+                      onChange={(e) => handleChangeClass(e.target.value)}
+                      className="rpg-input w-full !py-1 text-xs"
+                    >
+                      {CLASSES.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      className="block text-[10px] uppercase"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Subclasse
+                    </label>
+                    <select
+                      value={sheet.subclassId}
+                      onChange={(e) => handleChangeSubclass(e.target.value)}
+                      className="rpg-input w-full !py-1 text-xs"
+                    >
+                      {cls.subclasses.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {(sheet.level >= 50 || innateElement !== null) && (
+                    <div>
+                      <label
+                        htmlFor="sheet-element-select"
+                        className="block text-[10px] uppercase"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {sheet.level >= 50 ? "Elemento (Nível 50+)" : "Elemento (Inato da Raça)"}
+                      </label>
+                      {sheet.raceId === "dragoriano" && sheet.level < 50 ? (
+                        <input
+                          id="sheet-element-select"
+                          aria-label="Elemento"
+                          type="text"
+                          readOnly
+                          value={innateElement?.label ?? "Água"}
+                          title="Definido pela cor das asas do Dragoriano (sem vantagem/desvantagem c/ Septarquia)"
+                          className="rpg-input w-full !py-1 text-xs opacity-90"
+                        />
+                      ) : (
+                        <select
+                          id="sheet-element-select"
+                          aria-label="Elemento"
+                          disabled={sheet.level < 50 && innateElement !== null}
+                          value={sheet.element ?? innateElement?.elementId ?? ""}
+                          onChange={(e) => {
+                            const nextElement = (e.target.value || null) as ElementId | null;
+                            if (
+                              sheet.element === "ruptura" &&
+                              nextElement !== "ruptura" &&
+                              sheet.mnMaxOverride === 1
+                            ) {
+                              updateSheet({
+                                element: nextElement,
+                                mnMaxOverride: null,
+                                mnMax: autoMax.mnMax,
+                                mnCurrent: autoMax.mnMax,
+                              });
+                            } else {
+                              updateSheet({ element: nextElement });
+                            }
+                          }}
+                          className="rpg-input w-full !py-1 text-xs disabled:opacity-90"
+                        >
+                          {!innateElement && <option value="">Não desperto</option>}
+                          {sheet.raceId === "dragoriano" && innateElement?.isMetallicOrNeutral && (
+                            <option value="">{innateElement.label} (Cor da Asa)</option>
+                          )}
+                          <optgroup label="Septarquia Elemental">
+                            <option value="agua">Água</option>
+                            <option value="fogo">Fogo</option>
+                            <option value="gelo">Gelo</option>
+                            <option value="metal">Metal</option>
+                            <option value="natureza">Natureza</option>
+                            <option value="raio">Raio</option>
+                            <option value="vento">Vento</option>
+                          </optgroup>
+                          <optgroup label="Proibido / Condição">
+                            <option value="indizivel">Indizível</option>
+                            <option value="ruptura">Eco Inerte (Ruptura Absoluta)</option>
+                          </optgroup>
+                        </select>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                  <strong>{race.name}</strong> • Matriz <strong>{matrix.name}</strong> •{" "}
+                  <strong>
+                    {cls.name} ({sub.name})
+                  </strong>
+                  {race.hasWingColor && sheet.bio.wingColor
+                    ? ` • Asas: ${sheet.bio.wingColor}`
+                    : ""}
+                </p>
+              )}
+            </div>
+
+            {/* Action Buttons including prominent EDITAR toggle */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (editMode) {
+                    const next = applyEcoInerteMana(sheet);
+                    if (next !== sheet) {
+                      onChange(syncComputedVitals(next));
+                    }
+                  }
+                  setEditMode((v) => !v);
+                }}
+                className={
+                  editMode
+                    ? "no-print rpg-btn-primary flex items-center gap-1.5 text-xs"
+                    : "no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                }
+              >
+                <Edit3 size={14} />
+                {editMode ? "Concluir Edição" : "Editar"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleManualSave()}
+                disabled={saving}
+                className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              >
+                {savedToast ? (
+                  <Check size={14} style={{ color: "var(--success)" }} />
+                ) : (
+                  <Save size={14} />
                 )}
-              </div>
-            ) : (
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                <strong>{race.name}</strong> • Matriz <strong>{matrix.name}</strong> •{" "}
-                <strong>
-                  {cls.name} ({sub.name})
-                </strong>
-                {race.hasWingColor && sheet.bio.wingColor ? ` • Asas: ${sheet.bio.wingColor}` : ""}
-              </p>
-            )}
+                {saving ? "Salvando..." : savedToast ? "Salvo!" : "Salvar"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                title="Exportar ficha em arquivo .JSON (compatível com reimportação)"
+              >
+                <Download size={14} />
+                <span className="hidden sm:inline">Exportar .JSON</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                title="Imprimir ou salvar ficha em PDF"
+              >
+                <Printer size={14} />
+                <span className="hidden sm:inline">Imprimir</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onCreateNew}
+                className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+              >
+                <Plus size={14} />
+                Nova Ficha
+              </button>
+            </div>
           </div>
 
-          {/* Action Buttons including prominent EDITAR toggle */}
-          <div className="flex flex-wrap items-center gap-2">
+          {editMode ? (
+            <div
+              className="no-print mt-3 rounded-md border px-3 py-2 text-xs"
+              style={{
+                borderColor: "var(--border-strong)",
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <strong>Modo de Edição Estrutural Ativo:</strong> Altere diretamente os{" "}
+              <strong>dados de bônus das perícias</strong>, ajuste <strong>HP e MN máximos</strong>,
+              suba de nível (+5 atualiza HP/MN automaticamente) ou modifique atributos, raça e
+              classe.
+            </div>
+          ) : (
+            <div
+              className="no-print mt-3 flex items-center justify-between text-[11px]"
+              style={{ color: "var(--text-muted)" }}
+            >
+              <span className="font-gothic uppercase tracking-wider">
+                Controles Rápidos de Sessão (HP, Mana, Condições & Dados)
+              </span>
+            </div>
+          )}
+
+          {/* Vitals, Defenses & RP Strip */}
+          <div className="mt-4 grid gap-2.5 md:grid-cols-12">
+            {/* HP Box */}
+            <div
+              className="rounded-lg border p-2.5 md:col-span-3"
+              style={{ backgroundColor: "var(--hp-soft)", borderColor: "rgba(201,59,68,0.35)" }}
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className="font-display flex items-center gap-1.5 text-sm font-bold"
+                  style={{ color: "var(--hp-color)" }}
+                >
+                  <Heart size={15} /> Pontos de Vida (HP)
+                </span>
+                <div className="flex items-center gap-1 text-sm font-bold">
+                  <NumericInput
+                    value={sheet.hpCurrent}
+                    min={0}
+                    onCommit={(val) => updateSheet({ hpCurrent: val })}
+                    className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                  />
+                  <span>/</span>
+                  {editMode ? (
+                    <NumericInput
+                      value={hpMax}
+                      min={1}
+                      onCommit={(val) => updateSheet({ hpMaxOverride: val })}
+                      className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                      title="Editar HP Máximo manualmente"
+                    />
+                  ) : (
+                    <span
+                      className="font-display text-base"
+                      title={
+                        sheet.hpMaxOverride !== null
+                          ? `Valor manual (automático seria ${autoMax.hpMax})`
+                          : "Calculado automaticamente pelo arquétipo e nível"
+                      }
+                    >
+                      {hpMax}
+                      {sheet.hpMaxOverride !== null && (
+                        <span className="ml-0.5 text-[10px]" style={{ color: "var(--accent)" }}>
+                          *
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, (sheet.hpCurrent / Math.max(1, hpMax)) * 100))}%`,
+                    backgroundColor: "var(--hp-color)",
+                  }}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+                <div className="flex gap-1">
+                  {[-5, -1, +1, +5].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => adjustHp(d)}
+                      className="rounded px-2 py-0.5 text-xs font-bold transition hover:brightness-110"
+                      style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
+                    >
+                      {d > 0 ? `+${d}` : d}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  {editMode && sheet.hpMaxOverride !== null && (
+                    <button
+                      type="button"
+                      onClick={() => updateSheet({ hpMaxOverride: null, hpMax: autoMax.hpMax })}
+                      title={`Restaurar automático (${autoMax.hpMax})`}
+                      className="rounded px-1.5 py-0.5 text-[10px]"
+                      style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
+                    >
+                      Auto ({autoMax.hpMax})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => updateSheet({ hpCurrent: hpMax })}
+                    className="rounded px-2 py-0.5 text-[11px]"
+                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}
+                  >
+                    Cheio
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* MN Box */}
+            <div
+              className="rounded-lg border p-2.5 md:col-span-3"
+              style={{ backgroundColor: "var(--mn-soft)", borderColor: "rgba(61,126,224,0.35)" }}
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className="font-display flex items-center gap-1.5 text-sm font-bold"
+                  style={{ color: "var(--mn-color)" }}
+                >
+                  <Flame size={15} /> Pontos de Mana (MN)
+                </span>
+                <div className="flex items-center gap-1 text-sm font-bold">
+                  <NumericInput
+                    value={sheet.mnCurrent}
+                    min={0}
+                    onCommit={(val) => updateSheet({ mnCurrent: val })}
+                    className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                    ariaLabel="MN Atual"
+                  />
+                  <span>/</span>
+                  {editMode ? (
+                    <NumericInput
+                      value={mnMax}
+                      min={0}
+                      onCommit={(val) => updateSheet({ mnMaxOverride: val })}
+                      className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
+                      title="Editar MN Máximo manualmente"
+                      ariaLabel="MN Máximo"
+                    />
+                  ) : (
+                    <span
+                      data-testid="mn-max-display"
+                      className="font-display text-base"
+                      title={
+                        sheet.mnMaxOverride !== null
+                          ? `Valor manual (automático seria ${autoMax.mnMax})`
+                          : "Calculado automaticamente pelo arquétipo e nível"
+                      }
+                    >
+                      {mnMax}
+                      {sheet.mnMaxOverride !== null && (
+                        <span className="ml-0.5 text-[10px]" style={{ color: "var(--accent)" }}>
+                          *
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, (sheet.mnCurrent / Math.max(1, mnMax)) * 100))}%`,
+                    backgroundColor: "var(--mn-color)",
+                  }}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+                <div className="flex gap-1">
+                  {[-5, -1, +1, +5].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => adjustMn(d)}
+                      className="rounded px-2 py-0.5 text-xs font-bold transition hover:brightness-110"
+                      style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
+                    >
+                      {d > 0 ? `+${d}` : d}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  {editMode && sheet.mnMaxOverride !== null && (
+                    <button
+                      type="button"
+                      onClick={() => updateSheet({ mnMaxOverride: null, mnMax: autoMax.mnMax })}
+                      title={`Restaurar automático (${autoMax.mnMax})`}
+                      className="rounded px-1.5 py-0.5 text-[10px]"
+                      style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
+                    >
+                      Auto ({autoMax.mnMax})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => updateSheet({ mnCurrent: mnMax })}
+                    className="rounded px-2 py-0.5 text-[11px]"
+                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}
+                  >
+                    Cheio
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Defenses & Movement Box */}
+            <div className="rpg-card-elevated grid grid-cols-2 gap-1.5 p-2.5 sm:grid-cols-4 md:col-span-4 md:grid-cols-2">
+              <div
+                className="rounded p-1.5 text-center"
+                style={{ backgroundColor: "var(--bg-input)" }}
+                title="10 + INT"
+              >
+                <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                  Defesa Padrão
+                </div>
+                <div className="font-display text-lg font-bold" style={{ color: "var(--accent)" }}>
+                  {defenses.padrao}
+                </div>
+              </div>
+              <div
+                className="rounded p-1.5 text-center"
+                style={{ backgroundColor: "var(--bg-input)" }}
+                title="Defesa Padrão + DES (+ metade de INT se Elfo com INT > 6)"
+              >
+                <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                  Esquiva {defenses.elfoBonus > 0 ? `(+${defenses.elfoBonus})` : ""}
+                </div>
+                <div className="font-display text-lg font-bold">{defenses.esquiva}</div>
+              </div>
+              <div
+                className="rounded p-1.5 text-center"
+                style={{ backgroundColor: "var(--bg-input)" }}
+                title="Defesa Padrão + VIT (+ metade de INT se Elfo com INT > 6)"
+              >
+                <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                  Bloqueio {defenses.elfoBonus > 0 ? `(+${defenses.elfoBonus})` : ""}
+                </div>
+                <div className="font-display text-lg font-bold">{defenses.bloqueio}</div>
+              </div>
+              <div
+                className="rounded p-1.5 text-center"
+                style={{ backgroundColor: "var(--bg-input)" }}
+                title={`Base ${movement.baseRace}m + floor((DES+VIT)/2)${movement.isOverloaded ? " (metade por Sobrecarga)" : ""}`}
+              >
+                <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                  Deslocamento
+                </div>
+                <div
+                  className="font-display text-lg font-bold"
+                  style={{ color: movement.isOverloaded ? "var(--danger)" : "var(--text-primary)" }}
+                >
+                  {movement.displayText}
+                  {movement.isOverridden && (
+                    <span
+                      className="ml-1 text-[10px] font-normal"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      (manual)
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* RP (Ranque de Proteção) Box */}
+            <div
+              className="flex flex-col justify-between rounded-lg border p-2.5 md:col-span-2"
+              style={{
+                backgroundColor: "var(--success-soft)",
+                borderColor: "rgba(46, 160, 67, 0.4)",
+              }}
+              title="Ranque de Proteção (RP) — edite no Modo de Edição ao equipar novas armaduras"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span
+                  className="font-display flex items-center gap-1 text-xs font-bold uppercase"
+                  style={{ color: "var(--success)" }}
+                >
+                  <Shield size={13} aria-hidden="true" /> RP
+                </span>
+                <span className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
+                  Proteção
+                </span>
+              </div>
+              {editMode ? (
+                <input
+                  type="text"
+                  value={sheet.rp ?? ""}
+                  onChange={(e) => updateSheet({ rp: e.target.value })}
+                  placeholder="0"
+                  aria-label="Ranque de Proteção (RP)"
+                  className="rpg-input mt-2 w-full !px-2 !py-1 text-center text-sm font-bold"
+                />
+              ) : (
+                <div
+                  className="font-display my-auto py-1 text-center text-2xl font-bold"
+                  data-testid="rp-hud-display"
+                  style={{ color: "var(--success)" }}
+                >
+                  {sheet.rp?.trim() || "0"}
+                </div>
+              )}
+              <p className="text-center text-[10px]" style={{ color: "var(--text-muted)" }}>
+                {editMode ? "Editável (armadura)" : "Ranque de Proteção"}
+              </p>
+            </div>
+          </div>
+
+          {/* Técnica de Bardo Quick Toggle */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
+              data-testid="bard-technique-btn"
               onClick={() => {
-                if (editMode) {
-                  const next = applyEcoInerteMana(sheet);
-                  if (next !== sheet) {
-                    onChange(syncComputedVitals(next));
-                  }
+                if (sheet.bardTechnique) {
+                  updateSheet({ bardTechnique: null });
+                } else {
+                  setBardModalOpen(true);
                 }
-                setEditMode((v) => !v);
               }}
               className={
-                editMode
-                  ? "no-print rpg-btn-primary flex items-center gap-1.5 text-xs"
-                  : "no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
+                sheet.bardTechnique
+                  ? "rpg-btn-primary flex items-center gap-1.5 text-xs"
+                  : "rpg-btn-secondary flex items-center gap-1.5 text-xs"
               }
             >
-              <Edit3 size={14} />
-              {editMode ? "Concluir Edição" : "Editar"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleManualSave()}
-              disabled={saving}
-              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
-            >
-              {savedToast ? (
-                <Check size={14} style={{ color: "var(--success)" }} />
-              ) : (
-                <Save size={14} />
-              )}
-              {saving ? "Salvando..." : savedToast ? "Salvo!" : "Salvar"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
-              title="Exportar ficha em arquivo .JSON (compatível com reimportação)"
-            >
-              <Download size={14} />
-              <span className="hidden sm:inline">Exportar .JSON</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
-              title="Imprimir ou salvar ficha em PDF"
-            >
-              <Printer size={14} />
-              <span className="hidden sm:inline">Imprimir</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCreateNew}
-              className="no-print rpg-btn-secondary flex items-center gap-1.5 text-xs"
-            >
-              <Plus size={14} />
-              Nova Ficha
+              <Music size={14} aria-hidden="true" />
+              {sheet.bardTechnique === "attack"
+                ? "Técnica de Bardo: +2d Ataque (Clique para desativar)"
+                : sheet.bardTechnique === "damage"
+                  ? "Técnica de Bardo: +2d Dano (Clique para desativar)"
+                  : "Técnica de Bardo"}
             </button>
           </div>
-        </div>
-
-        {editMode ? (
-          <div
-            className="no-print mt-3 rounded-md border px-3 py-2 text-xs"
-            style={{
-              borderColor: "var(--border-strong)",
-              backgroundColor: "var(--accent-soft)",
-              color: "var(--text-primary)",
-            }}
-          >
-            <strong>Modo de Edição Estrutural Ativo:</strong> Altere diretamente os{" "}
-            <strong>dados de bônus das perícias</strong>, ajuste <strong>HP e MN máximos</strong>,
-            suba de nível (+5 atualiza HP/MN automaticamente) ou modifique atributos, raça e classe.
-          </div>
-        ) : (
-          <div
-            className="no-print mt-3 flex items-center justify-between text-[11px]"
-            style={{ color: "var(--text-muted)" }}
-          >
-            <span className="font-gothic uppercase tracking-wider">
-              Controles Rápidos de Sessão (HP, Mana, Condições & Dados)
-            </span>
-          </div>
-        )}
-
-        {/* Vitals, Defenses & RP Strip */}
-        <div className="mt-4 grid gap-2.5 md:grid-cols-12">
-          {/* HP Box */}
-          <div
-            className="rounded-lg border p-2.5 md:col-span-3"
-            style={{ backgroundColor: "var(--hp-soft)", borderColor: "rgba(201,59,68,0.35)" }}
-          >
-            <div className="flex items-center justify-between">
-              <span
-                className="font-display flex items-center gap-1.5 text-sm font-bold"
-                style={{ color: "var(--hp-color)" }}
-              >
-                <Heart size={15} /> Pontos de Vida (HP)
-              </span>
-              <div className="flex items-center gap-1 text-sm font-bold">
-                <NumericInput
-                  value={sheet.hpCurrent}
-                  min={0}
-                  onCommit={(val) => updateSheet({ hpCurrent: val })}
-                  className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
-                />
-                <span>/</span>
-                {editMode ? (
-                  <NumericInput
-                    value={hpMax}
-                    min={1}
-                    onCommit={(val) => updateSheet({ hpMaxOverride: val })}
-                    className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
-                    title="Editar HP Máximo manualmente"
-                  />
-                ) : (
-                  <span
-                    className="font-display text-base"
-                    title={
-                      sheet.hpMaxOverride !== null
-                        ? `Valor manual (automático seria ${autoMax.hpMax})`
-                        : "Calculado automaticamente pelo arquétipo e nível"
-                    }
-                  >
-                    {hpMax}
-                    {sheet.hpMaxOverride !== null && (
-                      <span className="ml-0.5 text-[10px]" style={{ color: "var(--accent)" }}>
-                        *
-                      </span>
-                    )}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.min(100, Math.max(0, (sheet.hpCurrent / Math.max(1, hpMax)) * 100))}%`,
-                  backgroundColor: "var(--hp-color)",
-                }}
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
-              <div className="flex gap-1">
-                {[-5, -1, +1, +5].map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => adjustHp(d)}
-                    className="rounded px-2 py-0.5 text-xs font-bold transition hover:brightness-110"
-                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
-                  >
-                    {d > 0 ? `+${d}` : d}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
-                {editMode && sheet.hpMaxOverride !== null && (
-                  <button
-                    type="button"
-                    onClick={() => updateSheet({ hpMaxOverride: null, hpMax: autoMax.hpMax })}
-                    title={`Restaurar automático (${autoMax.hpMax})`}
-                    className="rounded px-1.5 py-0.5 text-[10px]"
-                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
-                  >
-                    Auto ({autoMax.hpMax})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => updateSheet({ hpCurrent: hpMax })}
-                  className="rounded px-2 py-0.5 text-[11px]"
-                  style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}
-                >
-                  Cheio
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* MN Box */}
-          <div
-            className="rounded-lg border p-2.5 md:col-span-3"
-            style={{ backgroundColor: "var(--mn-soft)", borderColor: "rgba(61,126,224,0.35)" }}
-          >
-            <div className="flex items-center justify-between">
-              <span
-                className="font-display flex items-center gap-1.5 text-sm font-bold"
-                style={{ color: "var(--mn-color)" }}
-              >
-                <Flame size={15} /> Pontos de Mana (MN)
-              </span>
-              <div className="flex items-center gap-1 text-sm font-bold">
-                <NumericInput
-                  value={sheet.mnCurrent}
-                  min={0}
-                  onCommit={(val) => updateSheet({ mnCurrent: val })}
-                  className="rpg-input w-14 !px-1.5 !py-0.5 text-center text-sm font-bold"
-                  ariaLabel="MN Atual"
-                />
-                <span>/</span>
-                {editMode ? (
-                  <NumericInput
-                    value={mnMax}
-                    min={0}
-                    onCommit={(val) => updateSheet({ mnMaxOverride: val })}
-                    className="rpg-input w-16 !px-1.5 !py-0.5 text-center text-sm font-bold"
-                    title="Editar MN Máximo manualmente"
-                    ariaLabel="MN Máximo"
-                  />
-                ) : (
-                  <span
-                    data-testid="mn-max-display"
-                    className="font-display text-base"
-                    title={
-                      sheet.mnMaxOverride !== null
-                        ? `Valor manual (automático seria ${autoMax.mnMax})`
-                        : "Calculado automaticamente pelo arquétipo e nível"
-                    }
-                  >
-                    {mnMax}
-                    {sheet.mnMaxOverride !== null && (
-                      <span className="ml-0.5 text-[10px]" style={{ color: "var(--accent)" }}>
-                        *
-                      </span>
-                    )}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.min(100, Math.max(0, (sheet.mnCurrent / Math.max(1, mnMax)) * 100))}%`,
-                  backgroundColor: "var(--mn-color)",
-                }}
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
-              <div className="flex gap-1">
-                {[-5, -1, +1, +5].map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => adjustMn(d)}
-                    className="rounded px-2 py-0.5 text-xs font-bold transition hover:brightness-110"
-                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}
-                  >
-                    {d > 0 ? `+${d}` : d}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
-                {editMode && sheet.mnMaxOverride !== null && (
-                  <button
-                    type="button"
-                    onClick={() => updateSheet({ mnMaxOverride: null, mnMax: autoMax.mnMax })}
-                    title={`Restaurar automático (${autoMax.mnMax})`}
-                    className="rounded px-1.5 py-0.5 text-[10px]"
-                    style={{ backgroundColor: "var(--bg-surface)", color: "var(--accent)" }}
-                  >
-                    Auto ({autoMax.mnMax})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => updateSheet({ mnCurrent: mnMax })}
-                  className="rounded px-2 py-0.5 text-[11px]"
-                  style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}
-                >
-                  Cheio
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Defenses & Movement Box */}
-          <div className="rpg-card-elevated grid grid-cols-2 gap-1.5 p-2.5 sm:grid-cols-4 md:col-span-4 md:grid-cols-2">
-            <div
-              className="rounded p-1.5 text-center"
-              style={{ backgroundColor: "var(--bg-input)" }}
-              title="10 + INT"
-            >
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                Defesa Padrão
-              </div>
-              <div className="font-display text-lg font-bold" style={{ color: "var(--accent)" }}>
-                {defenses.padrao}
-              </div>
-            </div>
-            <div
-              className="rounded p-1.5 text-center"
-              style={{ backgroundColor: "var(--bg-input)" }}
-              title="Defesa Padrão + DES (+ metade de INT se Elfo com INT > 6)"
-            >
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                Esquiva {defenses.elfoBonus > 0 ? `(+${defenses.elfoBonus})` : ""}
-              </div>
-              <div className="font-display text-lg font-bold">{defenses.esquiva}</div>
-            </div>
-            <div
-              className="rounded p-1.5 text-center"
-              style={{ backgroundColor: "var(--bg-input)" }}
-              title="Defesa Padrão + VIT (+ metade de INT se Elfo com INT > 6)"
-            >
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                Bloqueio {defenses.elfoBonus > 0 ? `(+${defenses.elfoBonus})` : ""}
-              </div>
-              <div className="font-display text-lg font-bold">{defenses.bloqueio}</div>
-            </div>
-            <div
-              className="rounded p-1.5 text-center"
-              style={{ backgroundColor: "var(--bg-input)" }}
-              title={`Base ${movement.baseRace}m + floor((DES+VIT)/2)${movement.isOverloaded ? " (metade por Sobrecarga)" : ""}`}
-            >
-              <div className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                Deslocamento
-              </div>
-              <div
-                className="font-display text-lg font-bold"
-                style={{ color: movement.isOverloaded ? "var(--danger)" : "var(--text-primary)" }}
-              >
-                {movement.displayText}
-                {movement.isOverridden && (
-                  <span className="ml-1 text-[10px] font-normal" style={{ color: "var(--accent)" }}>
-                    (manual)
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* RP (Ranque de Proteção) Box */}
-          <div
-            className="flex flex-col justify-between rounded-lg border p-2.5 md:col-span-2"
-            style={{
-              backgroundColor: "var(--success-soft)",
-              borderColor: "rgba(46, 160, 67, 0.4)",
-            }}
-            title="Ranque de Proteção (RP) — edite no Modo de Edição ao equipar novas armaduras"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span
-                className="font-display flex items-center gap-1 text-xs font-bold uppercase"
-                style={{ color: "var(--success)" }}
-              >
-                <Shield size={13} aria-hidden="true" /> RP
-              </span>
-              <span className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>
-                Proteção
-              </span>
-            </div>
-            {editMode ? (
-              <input
-                type="text"
-                value={sheet.rp ?? ""}
-                onChange={(e) => updateSheet({ rp: e.target.value })}
-                placeholder="0"
-                aria-label="Ranque de Proteção (RP)"
-                className="rpg-input mt-2 w-full !px-2 !py-1 text-center text-sm font-bold"
-              />
-            ) : (
-              <div
-                className="font-display my-auto py-1 text-center text-2xl font-bold"
-                data-testid="rp-hud-display"
-                style={{ color: "var(--success)" }}
-              >
-                {sheet.rp?.trim() || "0"}
-              </div>
-            )}
-            <p className="text-center text-[10px]" style={{ color: "var(--text-muted)" }}>
-              {editMode ? "Editável (armadura)" : "Ranque de Proteção"}
-            </p>
-          </div>
-        </div>
-
-        {/* Técnica de Bardo Quick Toggle */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            data-testid="bard-technique-btn"
-            onClick={() => {
-              if (sheet.bardTechnique) {
-                updateSheet({ bardTechnique: null });
-              } else {
-                setBardModalOpen(true);
-              }
-            }}
-            className={
-              sheet.bardTechnique
-                ? "rpg-btn-primary flex items-center gap-1.5 text-xs"
-                : "rpg-btn-secondary flex items-center gap-1.5 text-xs"
-            }
-          >
-            <Music size={14} aria-hidden="true" />
-            {sheet.bardTechnique === "attack"
-              ? "Técnica de Bardo: +2d Ataque (Clique para desativar)"
-              : sheet.bardTechnique === "damage"
-                ? "Técnica de Bardo: +2d Dano (Clique para desativar)"
-                : "Técnica de Bardo"}
-          </button>
         </div>
       </section>
+
+      {/* Insufficient Mana Modal (lightweight smooth transition) */}
+      <AnimatePresence>
+        {insufficientManaAlert && (
+          <motion.div
+            key="insufficient-mana-backdrop"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="insufficient-mana-title"
+            aria-describedby="insufficient-mana-desc"
+            data-testid="insufficient-mana-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: "easeOut" }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setInsufficientManaAlert(null);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          >
+            <motion.div
+              key="insufficient-mana-card"
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: MOTION_EASE }}
+              className="rpg-card w-full max-w-sm space-y-3 p-5 shadow-2xl"
+              style={{
+                borderColor: "var(--danger)",
+                borderTop: "3px solid var(--danger)",
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={18} style={{ color: "var(--danger)" }} aria-hidden="true" />
+                <h3
+                  id="insufficient-mana-title"
+                  className="font-display text-base font-bold"
+                  style={{ color: "var(--danger)" }}
+                >
+                  Não é possível fazer a ação
+                </h3>
+              </div>
+              <p
+                id="insufficient-mana-desc"
+                className="text-xs leading-relaxed"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                O feitiço <strong>{insufficientManaAlert.spellName}</strong> exige{" "}
+                <strong style={{ color: "var(--mn-color)" }}>
+                  {insufficientManaAlert.required} MN
+                </strong>
+                , mas a ficha possui apenas{" "}
+                <strong style={{ color: "var(--mn-color)" }}>
+                  {insufficientManaAlert.current} MN
+                </strong>{" "}
+                no momento.
+              </p>
+              <div className="flex justify-end pt-1">
+                <button
+                  ref={insufficientManaBtnRef}
+                  type="button"
+                  onClick={() => setInsufficientManaAlert(null)}
+                  className="rpg-btn-primary min-h-[44px] !px-4 !py-1.5 text-xs"
+                >
+                  Entendi
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Bard Technique Modal */}
       <BardTechniqueModal
@@ -1968,6 +2108,11 @@ export function CharacterSheetView({
                         {group.map((s) => {
                           const el = ELEMENT_INFO[s.element];
                           const spellAction = extractSpellDiceAction(s.description);
+                          const spellMnMatch = /\d+/.exec(s.costMn ?? "");
+                          const spellMnCost = spellMnMatch
+                            ? Number.parseInt(spellMnMatch[0], 10)
+                            : 0;
+                          const displaySpellName = sanitizeSpellDisplayText(s.name);
                           return (
                             <div
                               key={s.id}
@@ -2028,24 +2173,51 @@ export function CharacterSheetView({
                                   )}
                                 </div>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConfirmDelete({
-                                    title: "Excluir Feitiço",
-                                    message: `Remover o feitiço "${s.name}" da ficha?`,
-                                    onConfirm: () =>
+                              <div className="flex shrink-0 items-center gap-1">
+                                {spellMnCost > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (sheet.mnCurrent < spellMnCost) {
+                                        setInsufficientManaAlert({
+                                          spellName: displaySpellName,
+                                          required: spellMnCost,
+                                          current: sheet.mnCurrent,
+                                        });
+                                        return;
+                                      }
                                       updateSheet({
-                                        spells: sheet.spells.filter((x) => x.id !== s.id),
-                                      }),
-                                  })
-                                }
-                                title="Remover feitiço"
-                                className="rounded p-1 opacity-70 hover:opacity-100"
-                                style={{ color: "var(--danger)" }}
-                              >
-                                <Trash2 size={14} />
-                              </button>
+                                        mnCurrent: Math.max(0, sheet.mnCurrent - spellMnCost),
+                                      });
+                                    }}
+                                    title={`Gastar ${spellMnCost} MN`}
+                                    aria-label={`Gastar ${spellMnCost} MN de ${displaySpellName}`}
+                                    className="rpg-btn-secondary !px-2 !py-0.5 text-[10px]"
+                                    style={{ color: "var(--mn-color)" }}
+                                  >
+                                    -{spellMnCost} MN
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDelete({
+                                      title: "Excluir Feitiço",
+                                      message: `Remover o feitiço "${s.name}" da ficha?`,
+                                      onConfirm: () =>
+                                        updateSheet({
+                                          spells: sheet.spells.filter((x) => x.id !== s.id),
+                                        }),
+                                    })
+                                  }
+                                  title="Remover feitiço"
+                                  aria-label={`Remover feitiço ${displaySpellName}`}
+                                  className="rounded p-1 opacity-70 hover:opacity-100"
+                                  style={{ color: "var(--danger)" }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
                             </div>
                           );
                         })}

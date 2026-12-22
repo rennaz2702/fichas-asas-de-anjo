@@ -17,7 +17,7 @@
   --border-strong: rgba(207, 168, 74, 0.42);
   --hp-color: #b8323b;
   --hp-soft: rgba(184, 50, 59, 0.18);
-  --mn-color: #3672cf;
+  --mn-color: #5a94eb;
   --mn-soft: rgba(54, 114, 207, 0.18);
   --danger: #de4c4c;
   --success: #42a366;
@@ -309,9 +309,142 @@ body::before {
   line-height: 1.2;
 }
 
+/* Subtle GPU-composited elemental banner texture */
+.element-banner-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  --elem-rgb: 207, 168, 74;
+  --elem-rgb-2: 207, 168, 74;
+}
+
+[data-element="agua"] .element-banner-layer {
+  --elem-rgb: 59, 130, 246;
+  --elem-rgb-2: 14, 165, 233;
+}
+[data-element="fogo"] .element-banner-layer {
+  --elem-rgb: 239, 68, 68;
+  --elem-rgb-2: 249, 115, 22;
+}
+[data-element="gelo"] .element-banner-layer {
+  --elem-rgb: 56, 189, 248;
+  --elem-rgb-2: 186, 230, 253;
+}
+[data-element="metal"] .element-banner-layer {
+  --elem-rgb: 148, 163, 184;
+  --elem-rgb-2: 226, 232, 240;
+}
+[data-element="natureza"] .element-banner-layer {
+  --elem-rgb: 34, 197, 94;
+  --elem-rgb-2: 132, 204, 22;
+}
+[data-element="raio"] .element-banner-layer {
+  --elem-rgb: 168, 85, 247;
+  --elem-rgb-2: 99, 102, 241;
+}
+[data-element="vento"] .element-banner-layer {
+  --elem-rgb: 234, 179, 8;
+  --elem-rgb-2: 253, 224, 71;
+}
+[data-element="indizivel"] .element-banner-layer {
+  --elem-rgb: 190, 18, 60;
+  --elem-rgb-2: 136, 19, 55;
+}
+[data-element="ruptura"] .element-banner-layer {
+  --elem-rgb: 249, 115, 22;
+  --elem-rgb-2: 168, 85, 247;
+}
+
+[data-theme="light"] [data-element="gelo"] .element-banner-layer {
+  --elem-rgb: 2, 132, 199;
+  --elem-rgb-2: 14, 116, 144;
+}
+[data-theme="light"] [data-element="metal"] .element-banner-layer {
+  --elem-rgb: 71, 85, 105;
+  --elem-rgb-2: 100, 116, 139;
+}
+[data-theme="light"] [data-element="vento"] .element-banner-layer {
+  --elem-rgb: 180, 120, 8;
+  --elem-rgb-2: 202, 138, 4;
+}
+
+.element-banner-layer::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.16), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.14), transparent 72%);
+  will-change: transform, opacity;
+  animation: elemDrift 14s ease-in-out infinite alternate;
+}
+
+[data-theme="light"] [data-theme="light"] [data-element="gelo"] .element-banner-layer {
+  --elem-rgb: 2, 132, 199;
+  --elem-rgb-2: 14, 116, 144;
+}
+[data-theme="light"] [data-element="metal"] .element-banner-layer {
+  --elem-rgb: 71, 85, 105;
+  --elem-rgb-2: 100, 116, 139;
+}
+[data-theme="light"] [data-element="vento"] .element-banner-layer {
+  --elem-rgb: 180, 120, 8;
+  --elem-rgb-2: 202, 138, 4;
+}
+
+.element-banner-layer::before {
+  background:
+    radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.13), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.11), transparent 72%);
+}
+
+.element-banner-sheen {
+  position: absolute;
+  inset: -30%;
+  background-image: repeating-linear-gradient(
+    -28deg,
+    rgba(var(--elem-rgb), 0.045) 0px,
+    rgba(var(--elem-rgb), 0.045) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+  will-change: transform, opacity;
+  animation: elemSheen 18s linear infinite;
+}
+
+@keyframes elemDrift {
+  0% {
+    transform: translate3d(-2%, -2%, 0) scale(1);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(2.5%, 2%, 0) scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes elemSheen {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(51.12px, 0, 0);
+    opacity: 0.6;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
-    animation: none;
+  .skeleton-shimmer,
+  .element-banner-layer::before,
+  .element-banner-sheen {
+    animation: none !important;
   }
 }
 
