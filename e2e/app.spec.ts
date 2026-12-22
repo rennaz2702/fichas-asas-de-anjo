@@ -69,6 +69,13 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await page.getByRole("button", { name: /Concluir Edição/i }).click();
     await expect(page.getByTestId("rp-hud-display")).toHaveText("15");
     await expect(page.getByText("Eco Inerte (Ruptura Absoluta)")).toBeVisible();
+    await expect(page.getByTestId("sheet-identity-banner")).toHaveAttribute(
+      "data-element",
+      "ruptura",
+    );
+    await expect(
+      page.getByTestId("sheet-identity-banner").locator(".element-banner-layer"),
+    ).toBeVisible();
     await expect(page.getByLabel("MN Atual")).toHaveValue("1");
     await expect(page.getByTestId("mn-max-display")).toHaveText(/^1\*?$/);
     await page.getByTestId("bard-technique-btn").click();
@@ -125,6 +132,17 @@ test.describe("Fichas Asas de Anjo E2E", () => {
       .getByRole("button", { name: "Fechar", exact: true })
       .click();
     await expect(page.getByTestId("dice-roll-panel")).toHaveCount(0);
+    // Testar botão de gasto de MN no feitiço com MN insuficiente (1 MN < custo de Faísca Incandescente)
+    await page.getByLabel(/Gastar \d+ MN de Faísca Incandescente/i).click();
+    await expect(page.getByTestId("insufficient-mana-modal")).toBeVisible();
+    await expect(
+      page.getByTestId("insufficient-mana-modal").getByText(/Não é possível fazer a ação/i),
+    ).toBeVisible();
+    await page
+      .getByTestId("insufficient-mana-modal")
+      .getByRole("button", { name: "Entendi" })
+      .click();
+    await expect(page.getByTestId("insufficient-mana-modal")).toHaveCount(0);
 
     // Adicionar Grimório e testar vínculo com feitiço (Normal e Crítico 3x)
     await page.getByRole("button", { name: /Adicionar Arma/i }).click();
