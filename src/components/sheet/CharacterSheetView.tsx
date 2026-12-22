@@ -476,16 +476,16 @@ export function CharacterSheetView({
     <div className="mx-auto max-w-6xl space-y-5 pb-12">
       {/* Top Character Identity Banner */}
       <section
-        className="rpg-card relative overflow-hidden p-5"
+        className="rpg-card p-5"
         data-testid="sheet-identity-banner"
         data-element={elementDisplay?.elementId ?? undefined}
         style={{
           borderTop: `3px solid ${elementDisplay ? elementDisplay.color : "var(--accent)"}`,
         }}
       >
-        {elementDisplay && <ElementalBannerArt elementDisplay={elementDisplay} />}
-        <div className="relative z-10">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div className="relative overflow-hidden rounded-md p-3 -mx-1 -mt-1">
+          {elementDisplay && <ElementalBannerArt elementDisplay={elementDisplay} />}
+          <div className="relative z-10 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 {editMode ? (
@@ -498,8 +498,12 @@ export function CharacterSheetView({
                   <h1 className="font-display text-2xl font-bold">{sheet.name}</h1>
                 )}
                 <span
-                  className="font-gothic rounded px-2.5 py-0.5 text-xs font-bold"
-                  style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
+                  className="font-gothic rounded border px-2.5 py-0.5 text-xs font-bold"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--accent)",
+                  }}
                 >
                   Nível {sheet.level} • {arch.name}
                 </span>
@@ -541,9 +545,10 @@ export function CharacterSheetView({
                   </select>
                 )}
                 <span
-                  className="no-print inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                  className="no-print inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold"
                   style={{
-                    backgroundColor: saving ? "var(--accent-soft)" : "var(--success-soft)",
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
                     color: saving ? "var(--accent)" : "var(--success)",
                   }}
                 >
@@ -555,8 +560,12 @@ export function CharacterSheetView({
                 </span>
                 {invStats.isOverloaded && (
                   <span
-                    className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold"
-                    style={{ backgroundColor: "var(--hp-soft)", color: "var(--danger)" }}
+                    className="flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-bold"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--danger)",
+                      color: "var(--danger)",
+                    }}
                   >
                     <AlertTriangle size={12} /> Sobrecarga (-50% Desl., -1d DES)
                   </span>
@@ -565,11 +574,15 @@ export function CharacterSheetView({
 
               {editMode ? (
                 <div
-                  className={
+                  className={`mt-2 grid gap-2 rounded-md border p-2 ${
                     sheet.level >= 50 || innateElement !== null
-                      ? "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
-                      : "mt-2 grid gap-2 sm:grid-cols-2 md:grid-cols-5"
-                  }
+                      ? "sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
+                      : "sm:grid-cols-2 md:grid-cols-5"
+                  }`}
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
                 >
                   <div>
                     <label
@@ -820,7 +833,9 @@ export function CharacterSheetView({
               </button>
             </div>
           </div>
+        </div>
 
+        <div>
           {editMode ? (
             <div
               className="no-print mt-3 rounded-md border px-3 py-2 text-xs"

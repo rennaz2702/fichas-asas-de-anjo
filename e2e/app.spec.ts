@@ -76,6 +76,19 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.getByTestId("sheet-identity-banner").locator(".element-banner-layer"),
     ).toBeVisible();
+    await expect(page.getByTestId("elemental-banner-pixel-art")).toBeVisible();
+    await expect(page.getByTestId("elemental-banner-pixel-art")).toHaveAttribute(
+      "data-element-visual",
+      "ruptura",
+    );
+    await expect(
+      page
+        .getByTestId("elemental-banner-pixel-art")
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    ).resolves.toBe(true);
+    await expect(
+      page.getByTestId("sheet-identity-banner").locator(".elem-banner-scrim"),
+    ).toBeVisible();
     await expect(page.getByTestId("elemental-banner-svg")).toBeVisible();
     await expect(page.getByTestId("elemental-banner-svg")).toHaveAttribute(
       "data-element-visual",

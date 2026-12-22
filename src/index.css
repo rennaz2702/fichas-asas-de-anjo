@@ -391,36 +391,41 @@ body::before {
 [data-theme="light"] [data-element="ruptura"] .element-banner-layer {
   --elem-svg-color: #9a3412;
 }
+[data-theme="light"] .element-banner-layer[data-element-visual="acido"] {
+  --elem-svg-color: #92400e;
+}
+[data-theme="light"] .element-banner-layer[data-element-visual="magma"] {
+  --elem-svg-color: #b45309;
+}
+[data-theme="light"] .element-banner-layer[data-element-visual="prata-fervente"] {
+  --elem-svg-color: #475569;
+}
+[data-theme="light"] .element-banner-layer[data-element-visual="veneno"] {
+  --elem-svg-color: #047857;
+}
+[data-theme="light"] .element-banner-layer[data-element-visual="plasma"] {
+  --elem-svg-color: #6b21a8;
+}
 
 .element-banner-layer::before {
   content: '';
   position: absolute;
   inset: -20%;
   background:
-    radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.16), transparent 70%),
-    radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.14), transparent 72%);
+    radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.12), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.1), transparent 72%);
   will-change: transform, opacity;
   animation: elemDrift 14s ease-in-out infinite alternate;
 }
 
 [data-theme="light"] .element-banner-layer::before {
   background:
-    radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.13), transparent 70%),
-    radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.11), transparent 72%);
+    radial-gradient(ellipse 60% 55% at 15% 20%, rgba(var(--elem-rgb), 0.1), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 88% 75%, rgba(var(--elem-rgb-2), 0.08), transparent 72%);
 }
 
 .element-banner-sheen {
-  position: absolute;
-  inset: -30%;
-  background-image: repeating-linear-gradient(
-    -28deg,
-    rgba(var(--elem-rgb), 0.045) 0px,
-    rgba(var(--elem-rgb), 0.045) 1px,
-    transparent 1px,
-    transparent 24px
-  );
-  will-change: transform, opacity;
-  animation: elemSheen 18s linear infinite;
+  display: none;
 }
 
 @keyframes elemDrift {
@@ -448,15 +453,69 @@ body::before {
   }
 }
 
+.elem-banner-pixel-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+[data-theme="light"] .elem-banner-pixel-art {
+  opacity: 0.54;
+  mix-blend-mode: multiply;
+  filter: sepia(0.18) contrast(0.96);
+}
+
+.elem-banner-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(10, 9, 13, 0.92) 0%,
+      rgba(10, 9, 13, 0.74) 48%,
+      rgba(10, 9, 13, 0.24) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(10, 9, 13, 0.26) 0%,
+      rgba(10, 9, 13, 0.12) 45%,
+      rgba(10, 9, 13, 0.52) 100%
+    );
+}
+
+[data-theme="light"] .elem-banner-scrim {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(234, 215, 178, 0.94) 0%,
+      rgba(234, 215, 178, 0.74) 46%,
+      rgba(234, 215, 178, 0.1) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(234, 215, 178, 0.26) 0%,
+      rgba(234, 215, 178, 0.08) 45%,
+      rgba(234, 215, 178, 0.36) 100%
+    );
+}
+
 .elem-banner-svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.78;
-  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.96) 100%);
-  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.96) 100%);
+  opacity: 0.75;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.5) 46%, rgba(0, 0, 0, 0.96) 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.5) 46%, rgba(0, 0, 0, 0.96) 100%);
 }
 
 [data-theme="light"] .elem-banner-svg {
@@ -466,31 +525,16 @@ body::before {
 
 .elem-banner-corner {
   position: absolute;
-  width: 34px;
-  height: 34px;
+  width: 24px;
+  height: 24px;
   pointer-events: none;
-  opacity: 0.34;
+  opacity: 0.48;
+  image-rendering: pixelated;
 }
 
 [data-theme="light"] .elem-banner-corner {
-  opacity: 0.28;
+  opacity: 0.42;
   mix-blend-mode: multiply;
-}
-
-.elem-banner-crest {
-  position: absolute;
-  right: 18px;
-  bottom: 10px;
-  width: 78px;
-  height: 78px;
-  object-fit: contain;
-  opacity: 0.08;
-  pointer-events: none;
-  filter: saturate(0.85);
-}
-
-[data-theme="light"] .elem-banner-crest {
-  opacity: 0.1;
 }
 
 .elem-slow-spin {
