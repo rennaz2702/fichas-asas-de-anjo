@@ -116,6 +116,8 @@ export interface WeaponEntry {
   crit: string;
   /** Minimum d20 roll for a critical hit (20 by default; reduces at levels 30, 70, 95). */
   critThreshold?: number;
+  /** Optional spell ID linked to spell-catalyst weapons (Varinha, Grimório, Cajado). */
+  linkedSpellId?: string;
   slots: number;
   notes?: string;
 }

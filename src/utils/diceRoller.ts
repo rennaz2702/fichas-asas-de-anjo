@@ -419,6 +419,61 @@ export function extractSpellDiceAction(description: string): SpellDiceAction | n
   };
 }
 
+export function isSpellCatalystWeapon(weapon: Pick<WeaponEntry, "attackTest" | "damage">): boolean {
+  const atk = normalizeText(weapon.attackTest);
+  const dmg = normalizeText(weapon.damage);
+  return atk === "feitico" || /feitico/i.test(dmg);
+}
+
+export function getCatalystBonusDiceCount(damageText: string): number {
+  const m = /\+\s*(\d+)\s*d(?!\s*\d)/i.exec(damageText);
+  if (m) {
+    return Math.max(0, Number.parseInt(m[1], 10));
+  }
+  return 0;
+}
+
+export function rollCatalystSpellEffect(
+  weapon: WeaponEntry,
+  spell: Pick<SpellEntry, "name" | "description">,
+  action: SpellDiceAction,
+  isCrit: boolean,
+  rng?: RngFn,
+  bardTechnique?: BardTechniqueMode | null,
+): DiceRollResult {
+  const mult = isCrit ? parseCritMultiplier(weapon.crit) : 1;
+  const catalystBonus = getCatalystBonusDiceCount(weapon.damage);
+  const isBardDamage = action.kind === "dano" && bardTechnique === "damage";
+  const totalBonusDice = catalystBonus + (isBardDamage ? 2 : 0);
+  const effectiveExpr =
+    totalBonusDice > 0 ? boostFirstDiceTerm(action.expression, totalBonusDice) : action.expression;
+
+  const notes: string[] = [];
+  if (catalystBonus > 0) {
+    notes.push(`${weapon.name} (+${catalystBonus}d no feitiço).`);
+  }
+  if (isCrit) {
+    notes.push(`Crítico ${mult}x: quantidade de dados multiplicada antes da rolagem.`);
+  }
+  if (isBardDamage) {
+    notes.push("Técnica de Bardo ativa (+2d base de Dano).");
+  }
+
+  const actionWord = action.kind === "cura" ? "Cura" : "Dano";
+  const label = isCrit
+    ? `${actionWord} Crítico (${mult}x • ${weapon.name}): ${spell.name}`
+    : `${actionWord} (${weapon.name}): ${spell.name}`;
+
+  return rollDiceExpression(effectiveExpr, {
+    label,
+    category: action.kind === "cura" ? "cura" : isCrit ? "critico" : "dano",
+    diceCountMultiplier: mult,
+    weaponId: weapon.id,
+    note: notes.length > 0 ? notes.join(" ") : undefined,
+    rng,
+  });
+}
+
 export function rollSpellEffect(
   spell: Pick<SpellEntry, "name" | "description">,
   action: SpellDiceAction,

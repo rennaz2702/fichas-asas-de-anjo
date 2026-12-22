@@ -76,12 +76,15 @@ import {
 import {
   type DiceRollResult,
   extractSpellDiceAction,
+  isSpellCatalystWeapon,
   parseCritMultiplier,
   rollAttributeTest,
+  rollCatalystSpellEffect,
   rollSkillTest,
   rollSpellEffect,
   rollWeaponAttack,
   rollWeaponDamage,
+  type SpellDiceAction,
 } from "../../utils/diceRoller";
 import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
 import { BardTechniqueModal } from "./BardTechniqueModal";
@@ -1128,8 +1131,14 @@ export function CharacterSheetView({
         open={rollModalOpen}
         rollHistory={rollHistory}
         weapons={sheet.weapons}
+        spells={sheet.spells}
         onRollDamage={(weapon, isCrit) =>
           pushRoll(rollWeaponDamage(weapon, isCrit, undefined, sheet.bardTechnique))
+        }
+        onRollCatalystSpell={(weapon, spell, action, isCrit) =>
+          pushRoll(
+            rollCatalystSpellEffect(weapon, spell, action, isCrit, undefined, sheet.bardTechnique),
+          )
         }
         onClearHistory={() => setRollHistory((prev) => prev.slice(0, 1))}
         onClose={() => setRollModalOpen(false)}
@@ -1707,12 +1716,30 @@ export function CharacterSheetView({
                     );
                   }
 
+                  const isCatalyst = isSpellCatalystWeapon(w);
+                  const rollableSpells = isCatalyst
+                    ? sheet.spells
+                        .map((sp) => ({ sp, action: extractSpellDiceAction(sp.description) }))
+                        .filter(
+                          (
+                            item,
+                          ): item is {
+                            sp: (typeof sheet.spells)[number];
+                            action: SpellDiceAction;
+                          } => Boolean(item.action),
+                        )
+                    : [];
+                  const linkedSpell = isCatalyst
+                    ? (rollableSpells.find((item) => item.sp.id === w.linkedSpellId) ??
+                      rollableSpells[0])
+                    : undefined;
+
                   return (
                     <div
                       key={w.id}
                       className="rpg-card-elevated flex items-start justify-between gap-3 p-3.5"
                     >
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-display text-base font-bold">{w.name}</span>
                           <span
@@ -1733,6 +1760,40 @@ export function CharacterSheetView({
                           <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
                             {w.notes}
                           </p>
+                        )}
+                        {isCatalyst && (
+                          <div className="mt-2">
+                            {rollableSpells.length === 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => setPickerKind("spell")}
+                                className="text-[11px] font-semibold underline"
+                                style={{ color: "var(--accent)" }}
+                              >
+                                + Adicionar feitiço de Dano ou Cura para vincular
+                              </button>
+                            ) : (
+                              <select
+                                value={linkedSpell?.sp.id ?? ""}
+                                onChange={(e) =>
+                                  updateSheet({
+                                    weapons: sheet.weapons.map((x) =>
+                                      x.id === w.id ? { ...x, linkedSpellId: e.target.value } : x,
+                                    ),
+                                  })
+                                }
+                                aria-label={`Feitiço vinculado a ${w.name}`}
+                                className="rpg-input w-full max-w-xs !py-1 text-[11px]"
+                              >
+                                {rollableSpells.map(({ sp, action }) => (
+                                  <option key={sp.id} value={sp.id}>
+                                    [{action.kind === "cura" ? "Cura" : "Dano"}]{" "}
+                                    {sanitizeSpellDisplayText(sp.name)} ({action.expression})
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
                         )}
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           <button
@@ -1755,20 +1816,63 @@ export function CharacterSheetView({
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              pushRoll(rollWeaponDamage(w, false, undefined, sheet.bardTechnique))
+                            onClick={() => {
+                              if (isCatalyst) {
+                                if (!linkedSpell) {
+                                  setPickerKind("spell");
+                                  return;
+                                }
+                                pushRoll(
+                                  rollCatalystSpellEffect(
+                                    w,
+                                    linkedSpell.sp,
+                                    linkedSpell.action,
+                                    false,
+                                    undefined,
+                                    sheet.bardTechnique,
+                                  ),
+                                );
+                                return;
+                              }
+                              pushRoll(rollWeaponDamage(w, false, undefined, sheet.bardTechnique));
+                            }}
+                            aria-label={
+                              isCatalyst && linkedSpell?.action.kind === "cura"
+                                ? `Rolar cura ${w.name}`
+                                : `Rolar dano ${w.name}`
                             }
-                            aria-label={`Rolar dano ${w.name}`}
                             className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
                           >
-                            <Swords size={12} /> Dano
+                            <Swords size={12} />{" "}
+                            {isCatalyst && linkedSpell?.action.kind === "cura" ? "Cura" : "Dano"}
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              pushRoll(rollWeaponDamage(w, true, undefined, sheet.bardTechnique))
+                            onClick={() => {
+                              if (isCatalyst) {
+                                if (!linkedSpell) {
+                                  setPickerKind("spell");
+                                  return;
+                                }
+                                pushRoll(
+                                  rollCatalystSpellEffect(
+                                    w,
+                                    linkedSpell.sp,
+                                    linkedSpell.action,
+                                    true,
+                                    undefined,
+                                    sheet.bardTechnique,
+                                  ),
+                                );
+                                return;
+                              }
+                              pushRoll(rollWeaponDamage(w, true, undefined, sheet.bardTechnique));
+                            }}
+                            aria-label={
+                              isCatalyst && linkedSpell?.action.kind === "cura"
+                                ? `Rolar cura crítica ${w.name}`
+                                : `Rolar dano crítico ${w.name}`
                             }
-                            aria-label={`Rolar dano crítico ${w.name}`}
                             className="rpg-btn-secondary flex items-center gap-1 !px-2.5 !py-1 text-[11px]"
                             style={{ color: "var(--accent)" }}
                           >

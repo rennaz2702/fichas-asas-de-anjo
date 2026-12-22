@@ -3,9 +3,11 @@ import type { WeaponEntry } from "../types/rpg";
 import { computeSkills, createNewCharacterSheet } from "./calculations";
 import {
   extractSpellDiceAction,
+  isSpellCatalystWeapon,
   parseCritMultiplier,
   parseDiceExpression,
   rollAttributeTest,
+  rollCatalystSpellEffect,
   rollDie,
   rollSkillTest,
   rollSpellEffect,
@@ -239,5 +241,61 @@ describe("Virtual Dice Roller (Asas de Anjo RPG)", () => {
         expect(count).toBeLessThan(expected * 1.28);
       }
     }
+  });
+
+  it("links Varinha, Grimório, and Cajado to damage/healing spells with +1d bonus and crit multiplication", () => {
+    const grimoire: WeaponEntry = {
+      id: "w-grimorio",
+      name: "Grimório",
+      category: "Média",
+      attackTest: "Feitiço",
+      damage: "+1d Feitiços",
+      crit: "3x",
+      slots: 1,
+    };
+    const staff: WeaponEntry = {
+      id: "w-cajado",
+      name: "Cajado",
+      category: "Pesada",
+      attackTest: "Feitiço",
+      damage: "+1d Feitiços",
+      crit: "4x",
+      slots: 4,
+    };
+    const sword: WeaponEntry = {
+      id: "w-espada",
+      name: "Espada",
+      category: "Média",
+      attackTest: "Violência",
+      damage: "1d8 corte",
+      crit: "2x",
+      slots: 2,
+    };
+
+    expect(isSpellCatalystWeapon(grimoire)).toBe(true);
+    expect(isSpellCatalystWeapon(staff)).toBe(true);
+    expect(isSpellCatalystWeapon(sword)).toBe(false);
+
+    // Damage spell 2d4+2 + Grimório (+1d) = 3d4 + 2 normal, 9d4 + 2 on 3x crit
+    const dmgSpell = { name: "Faísca Incandescente", description: "Dano – 2d4+2 ígneo." };
+    const dmgAction = extractSpellDiceAction(dmgSpell.description)!;
+    const normalRes = rollCatalystSpellEffect(grimoire, dmgSpell, dmgAction, false, seqRng([0.5]));
+    expect(normalRes.formula).toBe("3d4 + 2");
+    expect(normalRes.category).toBe("dano");
+
+    const critRes = rollCatalystSpellEffect(grimoire, dmgSpell, dmgAction, true, seqRng([0.5]));
+    expect(critRes.formula).toBe("9d4 + 2");
+    expect(critRes.category).toBe("critico");
+
+    // Healing spell 1d8+2 + Cajado (+1d) = 2d8 + 2 normal, 8d8 + 2 on 4x crit
+    const healSpell = { name: "Toque Restaurador", description: "Cura – 1d8+2 de vida." };
+    const healAction = extractSpellDiceAction(healSpell.description)!;
+    const healNormal = rollCatalystSpellEffect(staff, healSpell, healAction, false, seqRng([0]));
+    expect(healNormal.formula).toBe("2d8 + 2");
+    expect(healNormal.category).toBe("cura");
+
+    const healCrit = rollCatalystSpellEffect(staff, healSpell, healAction, true, seqRng([0]));
+    expect(healCrit.formula).toBe("8d8 + 2");
+    expect(healCrit.category).toBe("cura");
   });
 });
