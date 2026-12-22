@@ -1,8 +1,15 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Dices, Flame, Swords, X } from "lucide-react";
+import { Dices, Flame, Sparkles, Swords, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { WeaponEntry } from "../../types/rpg";
-import { type DiceRollResult, parseCritMultiplier } from "../../utils/diceRoller";
+import type { SpellEntry, WeaponEntry } from "../../types/rpg";
+import { sanitizeSpellDisplayText } from "../../utils/calculations";
+import {
+  type DiceRollResult,
+  extractSpellDiceAction,
+  isSpellCatalystWeapon,
+  parseCritMultiplier,
+  type SpellDiceAction,
+} from "../../utils/diceRoller";
 import {
   renderSanctuary3DTrayHtml,
   SANCTUARY_3D_DICE_CSS,
@@ -14,7 +21,14 @@ interface DiceRollModalProps {
   open: boolean;
   rollHistory: DiceRollResult[];
   weapons: WeaponEntry[];
+  spells?: SpellEntry[];
   onRollDamage: (weapon: WeaponEntry, isCrit: boolean) => void;
+  onRollCatalystSpell?: (
+    weapon: WeaponEntry,
+    spell: SpellEntry,
+    action: SpellDiceAction,
+    isCrit: boolean,
+  ) => void;
   onClearHistory: () => void;
   onClose: () => void;
 }
@@ -23,7 +37,9 @@ export function DiceRollModal({
   open,
   rollHistory,
   weapons,
+  spells = [],
   onRollDamage,
+  onRollCatalystSpell,
   onClearHistory,
   onClose,
 }: DiceRollModalProps) {
@@ -76,6 +92,30 @@ export function DiceRollModal({
     latest && latest.category === "ataque" && latest.weaponId
       ? weapons.find((w) => w.id === latest.weaponId)
       : undefined;
+  const isCatalystAttack = attackWeapon ? isSpellCatalystWeapon(attackWeapon) : false;
+
+  const catalystSpells = useMemo(
+    () =>
+      spells
+        .map((spell) => ({ spell, action: extractSpellDiceAction(spell.description) }))
+        .filter((item): item is { spell: SpellEntry; action: SpellDiceAction } =>
+          Boolean(item.action),
+        ),
+    [spells],
+  );
+
+  const [selectedCatalystSpellId, setSelectedCatalystSpellId] = useState<string>("");
+
+  useEffect(() => {
+    if (!open || !latestId || !attackWeapon || !isCatalystAttack) return;
+    const preferred =
+      catalystSpells.find((item) => item.spell.id === attackWeapon.linkedSpellId) ??
+      catalystSpells[0];
+    setSelectedCatalystSpellId(preferred?.spell.id ?? "");
+  }, [open, latestId, attackWeapon, isCatalystAttack, catalystSpells]);
+
+  const activeCatalystChoice =
+    catalystSpells.find((item) => item.spell.id === selectedCatalystSpellId) ?? catalystSpells[0];
 
   return (
     <AnimatePresence>
@@ -257,7 +297,7 @@ export function DiceRollModal({
                   )}
                 </div>
 
-                {attackWeapon && (
+                {attackWeapon && !isCatalystAttack && (
                   <div
                     className="space-y-1.5 rounded-md border p-3"
                     style={{
@@ -287,6 +327,85 @@ export function DiceRollModal({
                         <Flame size={14} /> Dano Crítico ({parseCritMultiplier(attackWeapon.crit)}x)
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {attackWeapon && isCatalystAttack && (
+                  <div
+                    className="space-y-2 rounded-md border p-3"
+                    style={{
+                      borderColor: "var(--border-subtle)",
+                      backgroundColor: "var(--bg-elevated)",
+                    }}
+                    data-testid="catalyst-spell-roll-box"
+                  >
+                    <p
+                      className="flex items-center gap-1.5 text-[11px] font-semibold uppercase"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      <Sparkles size={13} /> Feitiço de Dano / Cura ({attackWeapon.name} •{" "}
+                      {attackWeapon.damage})
+                    </p>
+                    {catalystSpells.length === 0 ? (
+                      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                        Adicione um feitiço de Dano ou Cura no Grimório para rolar com{" "}
+                        {attackWeapon.name}.
+                      </p>
+                    ) : (
+                      <>
+                        <select
+                          value={activeCatalystChoice?.spell.id ?? ""}
+                          onChange={(e) => setSelectedCatalystSpellId(e.target.value)}
+                          aria-label={`Selecionar feitiço para ${attackWeapon.name}`}
+                          className="rpg-input w-full !py-1.5 text-xs"
+                        >
+                          {catalystSpells.map(({ spell, action }) => (
+                            <option key={spell.id} value={spell.id}>
+                              [{action.kind === "cura" ? "Cura" : "Dano"}]{" "}
+                              {sanitizeSpellDisplayText(spell.name)} ({action.expression})
+                            </option>
+                          ))}
+                        </select>
+                        {activeCatalystChoice && onRollCatalystSpell && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onRollCatalystSpell(
+                                  attackWeapon,
+                                  activeCatalystChoice.spell,
+                                  activeCatalystChoice.action,
+                                  false,
+                                )
+                              }
+                              className="rpg-btn-secondary flex min-h-[44px] items-center justify-center gap-1.5 text-xs"
+                            >
+                              <Sparkles size={14} />{" "}
+                              {activeCatalystChoice.action.kind === "cura"
+                                ? "Cura Normal"
+                                : "Dano Normal"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onRollCatalystSpell(
+                                  attackWeapon,
+                                  activeCatalystChoice.spell,
+                                  activeCatalystChoice.action,
+                                  true,
+                                )
+                              }
+                              className="rpg-btn-primary flex min-h-[44px] items-center justify-center gap-1.5 text-xs"
+                            >
+                              <Flame size={14} />{" "}
+                              {activeCatalystChoice.action.kind === "cura"
+                                ? `Cura Crítica (${parseCritMultiplier(attackWeapon.crit)}x)`
+                                : `Dano Crítico (${parseCritMultiplier(attackWeapon.crit)}x)`}
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
 

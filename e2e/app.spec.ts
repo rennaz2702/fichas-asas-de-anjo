@@ -107,6 +107,7 @@ test.describe("Fichas Asas de Anjo E2E", () => {
       .getByTestId("dice-roll-panel")
       .getByRole("button", { name: "Fechar", exact: true })
       .click();
+    await expect(page.getByTestId("dice-roll-panel")).toHaveCount(0);
     await page.getByRole("button", { name: /Adicionar Feitiço/i }).click();
     await page
       .locator(".rpg-card-elevated")
@@ -119,6 +120,31 @@ test.describe("Fichas Asas de Anjo E2E", () => {
     await expect(
       page.getByTestId("dice-roll-panel").getByText(/Faísca Incandescente/i),
     ).toBeVisible();
+    await page
+      .getByTestId("dice-roll-panel")
+      .getByRole("button", { name: "Fechar", exact: true })
+      .click();
+    await expect(page.getByTestId("dice-roll-panel")).toHaveCount(0);
+
+    // Adicionar Grimório e testar vínculo com feitiço (Normal e Crítico 3x)
+    await page.getByRole("button", { name: /Adicionar Arma/i }).click();
+    await page
+      .locator("div")
+      .filter({ hasText: /^Grimório/ })
+      .getByRole("button")
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await expect(page.getByLabel("Feitiço vinculado a Grimório")).toBeVisible();
+    await page.getByLabel("Rolar ataque Grimório").click();
+    await expect(page.getByTestId("catalyst-spell-roll-box")).toBeVisible({ timeout: 6000 });
+    await page
+      .getByTestId("catalyst-spell-roll-box")
+      .getByRole("button", { name: /Dano Crítico \(3x\)/i })
+      .click();
+    await expect(page.getByTestId("dice-roll-panel").getByText(/9d4 \+ 2/i)).toBeVisible({
+      timeout: 6000,
+    });
     await page
       .getByTestId("dice-roll-panel")
       .getByRole("button", { name: "Fechar", exact: true })
